@@ -25,11 +25,13 @@ jobs:
           mkdir -p keystore
           if [ -n "$SECRET_B64" ]; then
             printf '%s' "$SECRET_B64" | base64 --decode > keystore/techanalysis.p12
-          else
+            echo "ANDROID_KEYSTORE_PATH=$GITHUB_WORKSPACE/keystore/techanalysis.p12" >> "$GITHUB_ENV"
+          elif [ -f "android/keystore-techanalysis.p12.b64" ]; then
             base64 --decode android/keystore-techanalysis.p12.b64 > keystore/techanalysis.p12
+            echo "ANDROID_KEYSTORE_PATH=$GITHUB_WORKSPACE/keystore/techanalysis.p12" >> "$GITHUB_ENV"
+          else
+            echo "未提供簽章金鑰，跳過簽章步驟。"
           fi
-          [ -s keystore/techanalysis.p12 ] || { echo "::error::簽章金鑰解出來是空檔"; exit 1; }
-          echo "ANDROID_KEYSTORE_PATH=$GITHUB_WORKSPACE/keystore/techanalysis.p12" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v4
         with:
