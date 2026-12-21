@@ -5,12 +5,12 @@ import { checkForUpdate, type UpdateInfo } from '../lib/updateCheck';
 import pkg from '../../package.json';
 
 export const PLUGIN_VERSION: string = pkg.version;
-export const PLUGIN_AUTHOR = '平平凡人';
+export const PLUGIN_AUTHOR = '平凡人';
 
 /** 只有這一版的更新；上一版的內容發布時併進下面的特色重點。 */
 const LATEST_UPDATE: string[] = [
   '1.0.03：趨勢濾網——強勢多頭排列（收盤>MA5>MA20>MA60）下 KD 超買的空方訊號降為中性（不反手看多），歷史統計同條件；量價背離觀察（創 20 日高量縮、連兩日創高量遞減）附回測、只提醒不下結論；今日決策卡移到最上面，指標判讀改橫向捲動表（首欄固定）；圖例標籤長按拖曳排序並記住，常看的線移到左邊／上面。',
-  '1.0.02：作者名統一為平平凡人；更新檢查改讀公開更新清單（gist），私有 repo 也能正確檢查新版。',
+  '1.0.02：作者名統一為平凡人；更新檢查改讀公開更新清單（gist），私有 repo 也能正確檢查新版。',
   '1.0.1：美股週線／月線改為真合併、台股價格標示未還原權息、加入 App 內更新檢查，簽章金鑰移出 repo 改由 GitHub Secrets 注入。',
   '獨立的技術分析 App 首版：把 CubeLV「技術分析」插件的 K 線、指標判讀、趨勢線、斐波那契回檔、布林通道、統計通道、支撐壓力、今日決策、三週期狀態表與 AI 綜合判定整套搬過來。',
   '資料來源改成公開資料：日 K 與融資融券用 FinMind，盤中報價與全市場排行用證交所與櫃買中心的即時報價介面，分鐘 K 與美股走 Yahoo；台股上市、上櫃、興櫃與美股都支援。',
