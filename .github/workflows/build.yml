@@ -25,13 +25,14 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
-      - name: 安裝依賴、測試、打包網頁
-        run: |
-          npm ci
-          npm test --if-present
-          npm run build
+      - name: 安裝依賴
+        run: npm ci
+      - name: 跑測試
+        run: npm test --if-present
+      - name: 打包網頁
+        run: npm run build
       - name: 同步 Android 專案
         run: npx cap sync android
       - uses: actions/setup-java@v4
