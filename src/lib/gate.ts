@@ -4,7 +4,7 @@
  * 不用自創的黑箱分數；每段都附這檔自己的歷史統計，樣本不夠就照實標示。
  */
 import { fmtTickPrice } from './tickFormat';
-import { calcKD, calcMACD, forwardStats, sma, type Bar, type PeriodAnalysis } from './indicators';
+import { calcKD, calcMACD, forwardStats, isStrongUptrend, sma, volumeDivergenceAt, type Bar, type PeriodAnalysis } from './indicators';
 
 export type GateDir = 'long' | 'short' | 'none';
 export type GateState = 'pass' | 'wait' | 'block';
@@ -30,6 +30,8 @@ export interface DecisionGate {
   gates: GateRow[];
   /** 方向明確時的停損參考；沒有方向時是空字串 */
   stopText: string;
+  /** 觀察層級提醒（量價背離等）：不改變閘門結論，附同條件歷史統計 */
+  observations: string[];
 }
 
 const fmtPrice = (value: number | null, market?: string): string => fmtTickPrice(market, value);
@@ -150,7 +152,11 @@ export function buildDecision(a: PeriodAnalysis, hourly: Bar[] | null, opts: { k
     });
   } else {
     const tooFar = bias !== null && (dir === 'long' ? bias > 8 : bias < -8);
-    const tooExtreme = kd !== null && (dir === 'long' ? kd > 80 : kd < 20);
+    const tooExtreme = kd !== null && (dir === 'long' ? kd >= 80 : kd <= 20);
+    // 趨勢濾網：強勢多頭排列（收盤>MA5>MA20>MA60）下 KD 超買只降為中性觀察——
+    // 講法從「高檔不追」降為中性提醒，但閘門照樣等位置，不因此變成可以追（不反手看多）
+    const strongUp = dir === 'long' && isStrongUptrend(close, a.ma5[i], a.ma20[i], a.ma60[i]);
+    const kdDowngraded = strongUp && kd !== null && kd >= 80;
     let verdict: string;
     let detail: string;
     let cond: (idx: number) => boolean;
@@ -164,13 +170,18 @@ export function buildDecision(a: PeriodAnalysis, hourly: Bar[] | null, opts: { k
       };
       label = dir === 'long' ? 'BIAS 超過 +8%' : 'BIAS 低於 −8%';
     } else if (tooExtreme) {
-      verdict = dir === 'long' ? '高檔不追' : '低檔不追空';
-      detail = `KD K ${fmt1(kd)}${dir === 'long' ? ' 在 80 以上' : ' 在 20 以下'}，${dir === 'long' ? '短線過熱' : '短線跌深'}，等回一到兩根再看`;
+      verdict = kdDowngraded ? '高檔中性觀察' : dir === 'long' ? '高檔不追' : '低檔不追空';
+      detail = kdDowngraded
+        ? `KD K ${fmt1(kd)} 在 80 以上，但均線是強勢多頭排列（收盤>MA5>MA20>MA60），超買降權只當中性觀察；位置閘照樣等回一到兩根，不因降權就追`
+        : `KD K ${fmt1(kd)}${dir === 'long' ? ' 在 80 以上' : ' 在 20 以下'}，${dir === 'long' ? '短線過熱' : '短線跌深'}，等回一到兩根再看`;
+      // 歷史統計跟降權用同一個條件，不拿一般超買的紀錄來講降權後的狀況
       cond = idx => {
         const kk = a.kd.k[idx];
-        return kk !== null && (dir === 'long' ? kk > 80 : kk < 20);
+        if (kk === null) return false;
+        if (kdDowngraded) return kk >= 80 && isStrongUptrend(bars[idx]?.close, a.ma5[idx], a.ma20[idx], a.ma60[idx]);
+        return dir === 'long' ? kk >= 80 : kk <= 20;
       };
-      label = dir === 'long' ? 'K 在 80 以上' : 'K 在 20 以下';
+      label = kdDowngraded ? 'K 在 80 以上且強勢多頭排列（收盤>MA5>MA20>MA60）' : dir === 'long' ? 'K 在 80 以上' : 'K 在 20 以下';
     } else {
       verdict = '位置可以';
       detail = `BIAS ${signed1(bias)}%、KD K ${fmt1(kd)}，離均線不遠、也不在極端區`;
@@ -288,5 +299,17 @@ export function buildDecision(a: PeriodAnalysis, hourly: Bar[] | null, opts: { k
     stopText = `停損參考 ${fmtPrice(stop, opts.market)}（收盤 ${dir === 'long' ? '−' : '+'} 1.5 倍 ATR ${fmtPrice(atr, opts.market)}）`;
   }
 
-  return { dir, headline, badge, gates, stopText };
+  // 量價背離：觀察層級，不改方向／位置／時機任何一閘的結論，只提醒＋附同條件回測
+  const observations: string[] = [];
+  const divergence = volumeDivergenceAt(bars, i);
+  if (divergence) {
+    const what = divergence.kind === 'twoHighs'
+      ? '連兩日高點墊高，量卻連兩日遞減'
+      : '創近 20 日新高，量卻低於前 5 日均量';
+    const ratioText = divergence.volRatio5 !== null ? `（量為前 5 日均量的 ${divergence.volRatio5.toFixed(2)} 倍）` : '';
+    const stat = statSentence(bars, idx => volumeDivergenceAt(bars, idx) !== null, '量價背離（創高量縮或連兩日創高量遞減）', 5, '根日K');
+    observations.push(`量價背離觀察：${what}${ratioText}，追價意願要再確認；這只是觀察、不是賣出結論，量能重新放大就解除。${stat}`);
+  }
+
+  return { dir, headline, badge, gates, stopText, observations };
 }

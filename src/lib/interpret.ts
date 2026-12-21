@@ -1,4 +1,4 @@
-import { forwardStats, latestMargin, lineValueAt, effectiveGear, TREND_GEARS, FIB_MIN_LEG_PCT, type PeriodAnalysis, type Period, type SRLevel } from './indicators';
+import { forwardStats, isStrongUptrend, latestMargin, lineValueAt, effectiveGear, volumeDivergenceAt, TREND_GEARS, FIB_MIN_LEG_PCT, type PeriodAnalysis, type Period, type SRLevel } from './indicators';
 import { fibTone, fibZoneWord } from './fib';
 import { buildChannelBrief, channelWidthWord } from './channel';
 import { fmtTickPrice } from './tickFormat';
@@ -135,17 +135,28 @@ export function buildRows(a: PeriodAnalysis, opts: { marginUnit: 'lots' | 'amoun
     const d = a.kd.d[i];
     const cross = crossWithin(a, a.kd.k, a.kd.d);
     const state = k === null ? '資料不足' : k >= 80 ? '高檔（超買區）' : k <= 20 ? '低檔（超賣區）' : k >= 50 ? '中軸上方' : '中軸下方';
-    const direction = cross === 'golden' ? 'K 剛向上穿越 D（黃金交叉）' : cross === 'death' ? 'K 剛向下跌破 D（死亡交叉）' : k !== null && d !== null ? (k > d ? 'K 在 D 之上（多頭排列）' : 'K 在 D 之下（空頭排列）') : '—';
-    // 統計跟 state 同一格：中段再分 K 在 D 之上／之下，不會一律拿「K 在 D 之上」來講
+    // 趨勢濾網：強勢多頭排列（收盤>MA5>MA20>MA60）下 KD 超買，空方訊號只降為中性、不反手講多
+    const strongUp = isStrongUptrend(a.bars[i]?.close, a.ma5[i], a.ma20[i], a.ma60[i]);
+    const kdDowngraded = strongUp && k !== null && k >= 80;
+    const direction = (cross === 'golden' ? 'K 剛向上穿越 D（黃金交叉）' : cross === 'death' ? 'K 剛向下跌破 D（死亡交叉）' : k !== null && d !== null ? (k > d ? 'K 在 D 之上（多頭排列）' : 'K 在 D 之下（空頭排列）') : '—')
+      + (kdDowngraded ? '；強勢多頭排列下超買降權，只當中性觀察、不單獨看空' : '');
+    // 統計跟 state 同一格：中段再分 K 在 D 之上／之下，不會一律拿「K 在 D 之上」來講；
+    // 降權時歷史統計也用同一個條件（超買＋強勢多頭排列），不拿一般超買的紀錄來講
     const midUp = k !== null && d !== null && k > d;
     const inMid = (kk: number | null, dd: number | null) => kk !== null && dd !== null && kk > 20 && kk < 80;
+    const strongUpAt = (idx: number) => isStrongUptrend(a.bars[idx]?.close, a.ma5[idx], a.ma20[idx], a.ma60[idx]);
     const cond = k === null ? () => false
+      : kdDowngraded ? (idx: number) => (a.kd.k[idx] ?? -1) >= 80 && strongUpAt(idx)
       : k >= 80 ? (idx: number) => (a.kd.k[idx] ?? -1) >= 80
         : k <= 20 ? (idx: number) => (a.kd.k[idx] ?? 101) <= 20
           : midUp ? (idx: number) => { const kk = a.kd.k[idx]; const dd = a.kd.d[idx]; return inMid(kk, dd) && (kk as number) > (dd as number); }
             : (idx: number) => { const kk = a.kd.k[idx]; const dd = a.kd.d[idx]; return inMid(kk, dd) && (kk as number) <= (dd as number); };
-    const label = k === null ? 'KD 狀態' : k >= 80 ? 'K 在 80 以上' : k <= 20 ? 'K 在 20 以下' : midUp ? 'K 在中段且在 D 之上' : 'K 在中段且在 D 之下';
-    rows.push({ key: 'kd', name: 'KD', value: `K ${f(k)} / D ${f(d)}`, state, direction, stat: statLine(a, cond, label, horizon), tone: toneOf(k !== null && d !== null ? k > d : null) });
+    const label = k === null ? 'KD 狀態' : kdDowngraded ? 'K 在 80 以上且強勢多頭排列（收盤>MA5>MA20>MA60）' : k >= 80 ? 'K 在 80 以上' : k <= 20 ? 'K 在 20 以下' : midUp ? 'K 在中段且在 D 之上' : 'K 在中段且在 D 之下';
+    // 色調跟著降權走：原本空方（K 在 D 下）降為中性；原本多方維持多方，不因降權被放大
+    const kdTone: IndicatorRow['tone'] = kdDowngraded && k !== null && d !== null && k <= d
+      ? 'neutral'
+      : toneOf(k !== null && d !== null ? k > d : null);
+    rows.push({ key: 'kd', name: 'KD', value: `K ${f(k)} / D ${f(d)}`, state, direction, stat: statLine(a, cond, label, horizon), tone: kdTone });
   }
 
   // RSI
@@ -548,7 +559,24 @@ export function buildRows(a: PeriodAnalysis, opts: { marginUnit: 'lots' | 'amoun
           : bucket === 'flat' ? (idx: number) => { const v = volRatio(idx); return v !== null && v > 0.8 && v < 1.2; }
             : () => false;
     const statLabel = bucket === 'burst' ? '爆量（均量 2 倍以上）' : bucket === 'up' ? '量增（均量 1.2～2 倍）' : bucket === 'thin' ? '量縮（均量 0.8 倍以下）' : bucket === 'flat' ? '量能持平' : '成交量';
-    rows.push({ key: 'volume', name: '成交量', value: `${f0(bar.volume)} ${volUnit}`, state: `${state}${ratio !== null ? `，量比 ${ratio.toFixed(2)}` : ''}`, direction, stat: statLine(a, cond, statLabel, horizon), tone: toneOf(ratio !== null ? bar.volume >= (a.bars[i - 1]?.volume ?? 0) : null) });
+    // 量價背離只當觀察層級：標出來＋附同條件回測，不下「要跌了」的結論，色調也降為中性
+    const divergence = volumeDivergenceAt(a.bars, i);
+    const divergenceText = !divergence ? ''
+      : divergence.kind === 'twoHighs'
+        ? `量價背離觀察：連兩${PERIOD_WORD[a.period].bar}高點墊高，量卻連兩${PERIOD_WORD[a.period].bar}遞減${divergence.volRatio5 !== null ? `（量為前 5 ${PERIOD_WORD[a.period].bar}均量的 ${divergence.volRatio5.toFixed(2)} 倍）` : ''}，追價意願要再確認`
+        : `量價背離觀察：創近 20 ${PERIOD_WORD[a.period].bar}新高，量卻低於前 5 ${PERIOD_WORD[a.period].bar}均量${divergence.volRatio5 !== null ? `（${divergence.volRatio5.toFixed(2)} 倍）` : ''}，追價意願要再確認`;
+    const divergenceStat = divergence
+      ? `。${statLine(a, idx => volumeDivergenceAt(a.bars, idx) !== null, '量價背離（創高量縮或連兩根創高量遞減）', horizon)}；這只是觀察提醒，不是賣出結論，量能重新放大就解除`
+      : '';
+    rows.push({
+      key: 'volume',
+      name: '成交量',
+      value: `${f0(bar.volume)} ${volUnit}`,
+      state: `${state}${ratio !== null ? `，量比 ${ratio.toFixed(2)}` : ''}${divergence ? '・量價背離觀察' : ''}`,
+      direction: divergence ? `${divergenceText}；${direction}` : direction,
+      stat: `${statLine(a, cond, statLabel, horizon)}${divergenceStat}`,
+      tone: divergence ? 'neutral' : toneOf(ratio !== null ? bar.volume >= (a.bars[i - 1]?.volume ?? 0) : null),
+    });
   }
 
   if (taiwan) {

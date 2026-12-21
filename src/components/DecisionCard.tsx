@@ -59,9 +59,14 @@ export function DecisionCard({ decision }: { decision: DecisionGate }) {
       <div className="space-y-3 px-[5px] py-[5px]">
         <p className="text-sm font-medium leading-6 text-[var(--foreground)]">{decision.headline}</p>
 
+        {/* 觀察層級提醒（量價背離）：永遠看得到，但不改變上面的結論 */}
+        {decision.observations.map(text => (
+          <p key={text} className="rounded-md border border-[var(--warning)]/50 px-[5px] py-[5px] text-xs leading-5 text-[var(--warning)]">{text}</p>
+        ))}
+
         {open && (
           <>
-            <div className="space-y-2.5">
+            <div className="max-h-[38vh] space-y-2.5 overflow-y-auto">
               {decision.gates.map(gate => (
                 <div key={gate.key} className="flex items-start gap-2">
                   <span className={`mt-[6px] h-2 w-2 shrink-0 rounded-full ${dotClass(gate, decision.dir)}`} />

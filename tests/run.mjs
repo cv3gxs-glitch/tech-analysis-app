@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { sma, ema, calcRSI, calcMACD, calcBoll, calcKD } from '../src/lib/indicators.ts';
+import { sma, ema, calcRSI, calcMACD, calcBoll, calcKD, isStrongUptrend, kdScoreContribution, volumeDivergenceAt } from '../src/lib/indicators.ts';
+import { applySavedOrder, reorderKeys } from '../src/lib/legendOrder.ts';
 
 // SMA / EMA
 assert.deepEqual(sma([1, 2, 3, 4], 2), [null, 1.5, 2.5, 3.5]);
@@ -57,5 +58,85 @@ for (const field of ['versionName', 'apkUrl', 'releaseUrl']) {
 
 // Signing secrets must not be in repo files (workflow checked separately if present)
 assert.ok(!gradle.includes('storePassword "'), 'no hardcoded store password in build.gradle');
+
+// --- 趨勢濾網：強勢多頭排列判定 ---
+assert.equal(isStrongUptrend(110, 105, 100, 90), true);
+assert.equal(isStrongUptrend(104, 105, 100, 90), false, 'close below MA5 is not strong uptrend');
+assert.equal(isStrongUptrend(110, 105, 106, 90), false, 'MA5 below MA20 is not bullish alignment');
+assert.equal(isStrongUptrend(110, 105, 100, null), false, 'missing MA60 is not strong uptrend');
+
+// --- KD 降權：強勢多頭 + 超買，空方只降到中性（0），永不變多方加分 ---
+// K 在 D 下 + 死亡交叉 + 超買：原權重 -8-5-6=-19，降權後歸零
+assert.equal(kdScoreContribution(85, 88, 90, 87, true), 0, 'bearish KD downgraded to neutral in strong uptrend');
+assert.ok(kdScoreContribution(85, 88, 90, 87, true) <= 0, 'downgrade never becomes bullish');
+// 同條件不在強勢多頭排列：照原權重扣分
+assert.equal(kdScoreContribution(85, 88, 90, 87, false), -19, 'no downgrade outside strong uptrend');
+// K 在 D 上（原本多方）：正分保留、超買照扣，不因降權放大（8-5=3）
+assert.equal(kdScoreContribution(85, 80, 82, 81, true), 3, 'bullish KD kept as-is, overbought still deducted');
+// 未進超買區不降權：K 在 D 下照扣
+assert.equal(kdScoreContribution(70, 75, 72, 74, true), -8, 'no downgrade below overbought zone');
+// 低檔超賣不受影響
+assert.equal(kdScoreContribution(15, 18, 16, 17, true), -3, 'oversold unchanged');
+
+// --- 量價背離：只在明確情境觸發 ---
+const mkBar = (i, close, volume, high = close + 1) => ({
+  date: `202602${String((i % 28) + 1).padStart(2, '0')}`,
+  open: close, high, low: close - 1, close, volume,
+});
+// 20 日高 + 量低於前 5 日均量 -> thinHigh
+const thinHighBars = Array.from({ length: 25 }, (_, i) => mkBar(i, 100 + i * 0.1, 1000));
+thinHighBars[24] = mkBar(24, 110, 500, 111);
+assert.equal(volumeDivergenceAt(thinHighBars, 24)?.kind, 'thinHigh', '20d high with volume below 5d avg');
+// 同樣創高但量放大 -> 不觸發
+const strongVolBars = [...thinHighBars];
+strongVolBars[24] = mkBar(24, 110, 2000, 111);
+assert.equal(volumeDivergenceAt(strongVolBars, 24), null, 'new high on expanding volume is not divergence');
+// 量縮但沒創高 -> 不觸發
+const noHighBars = Array.from({ length: 25 }, (_, i) => mkBar(i, 100, 1000));
+noHighBars[10] = mkBar(10, 130, 1000, 131);
+noHighBars[24] = mkBar(24, 101, 400, 102);
+assert.equal(volumeDivergenceAt(noHighBars, 24), null, 'thin volume without new high is not divergence');
+// 連兩日創高、量連兩日遞減 -> twoHighs
+const twoHighBars = Array.from({ length: 25 }, (_, i) => mkBar(i, 100, 1000));
+twoHighBars[22] = mkBar(22, 105, 3000, 106);
+twoHighBars[23] = mkBar(23, 107, 2000, 108);
+twoHighBars[24] = mkBar(24, 109, 1000, 110);
+assert.equal(volumeDivergenceAt(twoHighBars, 24)?.kind, 'twoHighs', 'two higher highs with decreasing volume');
+// 創高但量只減一天 -> 不算 twoHighs（可能仍符合 thinHigh，兩者分開判）
+const oneDayBars = [...twoHighBars];
+oneDayBars[23] = mkBar(23, 107, 500, 108);
+oneDayBars[24] = mkBar(24, 109, 900, 110);
+assert.notEqual(volumeDivergenceAt(oneDayBars, 24)?.kind, 'twoHighs', 'volume down only one day is not twoHighs');
+// 盤中未收盤不觸發（量還沒走完）
+const liveBars = [...thinHighBars];
+liveBars[24] = { ...thinHighBars[24], live: true };
+assert.equal(volumeDivergenceAt(liveBars, 24), null, 'live bar never triggers divergence');
+
+// --- 圖例排序：存檔順序、新項目接後、拖曳移動 ---
+assert.deepEqual(
+  applySavedOrder([{ key: 'ma5' }, { key: 'ma20' }, { key: 'ma60' }], ['ma60', 'ma5']).map(x => x.key),
+  ['ma60', 'ma5', 'ma20'],
+  'saved order first, new keys appended',
+);
+assert.deepEqual(applySavedOrder([{ key: 'kd' }], ['gone', 'kd']).map(x => x.key), ['kd'], 'stale saved keys dropped');
+assert.deepEqual(reorderKeys(['ma5', 'ma20', 'ma60'], 'ma60', 0), ['ma60', 'ma5', 'ma20'], 'drag to front (left)');
+assert.deepEqual(reorderKeys(['ma5', 'ma20', 'ma60'], 'ma5', 99), ['ma20', 'ma60', 'ma5'], 'drag clamped to end');
+assert.deepEqual(reorderKeys(['ma5'], 'nope', 0), ['ma5'], 'unknown key is a no-op');
+
+// --- UI 結構守門：決策卡置頂、判讀表首欄 sticky ≤80px、圖例長按拖曳存 localStorage ---
+const analysisPane = readFileSync(new URL('../src/views/AnalysisPane.tsx', import.meta.url), 'utf8');
+assert.ok(analysisPane.indexOf('<DecisionCard') < analysisPane.indexOf('<StockChart'), 'decision card above chart');
+assert.ok(analysisPane.includes('tech-analysis:ma-legend-order'), 'MA legend order persisted');
+const indicatorTable = readFileSync(new URL('../src/components/IndicatorTable.tsx', import.meta.url), 'utf8');
+assert.ok(indicatorTable.includes('sticky left-0') && indicatorTable.includes('w-[76px]'), 'sticky first column <=80px');
+assert.ok(indicatorTable.includes('overflow-x-auto'), 'indicator table scrolls horizontally');
+assert.ok(indicatorTable.includes('rgba(0,0,0,0.85)'), 'dark-mode shadow on sticky column');
+const stockChart = readFileSync(new URL('../src/components/StockChart.tsx', import.meta.url), 'utf8');
+assert.ok(stockChart.includes('tech-analysis:chart-layer-order'), 'chart layer legend order persisted');
+assert.ok(stockChart.includes('useLongPressDrag'), 'chart legend long-press drag wired');
+// 量價背離是觀察層級：文案必須明講不是結論
+const gate = readFileSync(new URL('../src/lib/gate.ts', import.meta.url), 'utf8');
+assert.ok(gate.includes('量價背離觀察') && gate.includes('不是賣出結論'), 'divergence is observation tier in gate');
+assert.ok(gate.includes('高檔中性觀察'), 'KD downgrade wording is neutral, not bullish');
 
 console.log('all tests passed');

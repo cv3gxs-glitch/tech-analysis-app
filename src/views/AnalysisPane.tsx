@@ -22,6 +22,8 @@ import { directionTokens } from '../lib/marketFormat';
 import { expectedLastDate, fetchTodayBar, historyOptionsFor, isUS, loadBars, marketClock, mergeTodayBar, resampleBars, supportsMargin, useHourlyBars, useTodayBar, volumeUnit } from '../lib/markets';
 import { requestVerdict, type AiVerdict, type PeriodBrief } from '../lib/ai';
 import { fmtTickPrice } from '../lib/tickFormat';
+import { applySavedOrder, loadLegendOrder, reorderKeys, saveLegendOrder } from '../lib/legendOrder';
+import { useLongPressDrag } from '../components/useLongPressDrag';
 
 const MAIN_KEYS: MainKey[] = ['kd', 'rsi', 'macd', 'bias'];
 const MA_KEYS: MaKey[] = ['ma5', 'ma20', 'ma60'];
@@ -91,6 +93,25 @@ export function AnalysisPane({ stock, config, onPickStock }: Props) {
   const [clockTick, setClockTick] = useState(0);
   const [viewRange, setViewRange] = useState<{ from: number; to: number } | null>(null);
   const prevLenRef = useRef(0);
+  // 均線圖例排序：長按標籤左右拖，把常看的線移到左邊，順序存 localStorage
+  const [maOrder, setMaOrder] = useState<string[]>(() => loadLegendOrder('tech-analysis:ma-legend-order'));
+  const maLegendRef = useRef<HTMLDivElement | null>(null);
+  const maDrag = useLongPressDrag((key, clientX) => {
+    const labels = maLegendRef.current?.querySelectorAll<HTMLElement>('[data-legend-key]');
+    if (!labels?.length) return;
+    let target = 0;
+    labels.forEach(el => {
+      if (el.dataset.legendKey === key) return;
+      const rect = el.getBoundingClientRect();
+      if (clientX > rect.left + rect.width / 2) target++;
+    });
+    const keys = applySavedOrder(MA_KEYS.map(k => ({ key: k })), maOrder).map(item => item.key);
+    const next = reorderKeys(keys, key, target);
+    if (next.join('|') !== keys.join('|')) {
+      setMaOrder(next);
+      saveLegendOrder('tech-analysis:ma-legend-order', next);
+    }
+  });
   const reloadedRef = useRef('');
 
   const visibleBars = Math.max(40, Math.min(300, Number(config?.visibleBars) || 120));
@@ -493,13 +514,14 @@ export function AnalysisPane({ stock, config, onPickStock }: Props) {
   }, [mainKeys, activeSubKeys, analysis, colors, marginUnit, lastIndex, visibleBars, stock.market]);
 
   // 主圖上的均線：只畫使用者開著的那幾條
-  const maLines = useMemo(() => MA_KEYS.filter(key => maKeys.includes(key)).map(key => ({
+  const orderedMaKeys = applySavedOrder(MA_KEYS.map(key => ({ key })), maOrder).map(item => item.key as MaKey);
+  const maLines = useMemo(() => orderedMaKeys.filter(key => maKeys.includes(key)).map(key => ({
     key,
     color: indicatorColor(key, colors),
     values: key === 'ma5' ? analysis.ma5 : key === 'ma20' ? analysis.ma20 : analysis.ma60,
-  })), [maKeys, analysis, colors]);
+  })), [maKeys, analysis, colors, maOrder]);
 
-  const maLegend = MA_KEYS.filter(key => maKeys.includes(key)).map(key => {
+  const maLegend = orderedMaKeys.filter(key => maKeys.includes(key)).map(key => {
     const values = key === 'ma5' ? analysis.ma5 : key === 'ma20' ? analysis.ma20 : analysis.ma60;
     const value = values[lastIndex];
     return { key, color: indicatorColor(key, colors), value };
@@ -600,6 +622,8 @@ export function AnalysisPane({ stock, config, onPickStock }: Props) {
     <div className="flex h-full min-h-0 flex-col">
       {/* 上半部固定：週期列、主圖與副圖（16:9）；不隨下面的判讀表捲動 */}
       <div className="shrink-0 bg-[var(--background)] p-[5px]">
+        {/* 今日決策放最上面：先看結論再看圖；三閘門細節收在卡片裡點開 */}
+        {!loading && decision && <div className="mb-[5px]"><DecisionCard decision={decision} /></div>}
         {error && <div className="mx-1 rounded-md border border-[var(--destructive)]/40 px-3 py-2 text-sm text-[var(--destructive)]">{error}</div>}
         {loading && <div className="mx-1 rounded-md border border-[var(--border)] px-3 py-6 text-center text-sm text-[var(--muted-foreground)]">讀取 K 線中…</div>}
 
@@ -644,9 +668,16 @@ export function AnalysisPane({ stock, config, onPickStock }: Props) {
               </button>
               {/* 均線數值直接寫在圖上，顏色跟那條線一樣 */}
               {!!maLegend.length && (
-                <div className="pointer-events-none absolute left-1.5 top-[26px] z-20 flex flex-wrap items-baseline gap-x-2 rounded px-1 py-0.5 text-[10px] leading-none">
+                <div ref={maLegendRef} className="absolute left-1.5 top-[26px] z-20 flex flex-wrap items-baseline gap-x-2 rounded px-1 py-0.5 text-[10px] leading-none">
                   {maLegend.map(item => (
-                    <span key={item.key} className="font-mono tabular-nums" style={{ color: item.color }}>
+                    <span
+                      key={item.key}
+                      data-legend-key={item.key}
+                      title="長按拖曳排序：把常看的移到左邊"
+                      {...maDrag.handlers(item.key)}
+                      className={`touch-none select-none rounded bg-[var(--background)] px-0.5 font-mono tabular-nums ${maDrag.draggingKey === item.key ? 'cursor-grabbing opacity-70 ring-1 ring-[var(--foreground)]' : 'cursor-grab'}`}
+                      style={{ color: item.color }}
+                    >
                       {item.key.toUpperCase()} {fmtTickPrice(stock.market, item.value)}
                     </span>
                   ))}
@@ -659,7 +690,6 @@ export function AnalysisPane({ stock, config, onPickStock }: Props) {
 
       {/* 下半部才捲動：指標判讀、資料時間、AI 綜合判定 */}
       <div className="min-h-0 flex-1 space-y-[5px] overflow-y-auto p-[5px]">
-        {!loading && decision && <DecisionCard decision={decision} />}
 
         {!loading && bars.length > 0 && (
           <div className="rounded-lg border border-[var(--border)] bg-[var(--card)]">

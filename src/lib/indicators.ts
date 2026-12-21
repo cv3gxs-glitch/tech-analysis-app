@@ -837,6 +837,84 @@ const alignMargin = (bars: Bar[], rows: Record<string, any>[], period: Period): 
   return marginPoints;
 };
 
+/**
+ * 強勢多頭排列：收盤 > MA5 > MA20 > MA60，四個都有值才算。
+ * 這是「趨勢濾網」：同一個 KD 超買訊號，在這種排列下意義跟盤整／空頭不一樣。
+ */
+export function isStrongUptrend(
+  close: number | null | undefined,
+  ma5: number | null | undefined,
+  ma20: number | null | undefined,
+  ma60: number | null | undefined,
+): boolean {
+  return close != null && ma5 != null && ma20 != null && ma60 != null
+    && Number.isFinite(close) && Number.isFinite(ma5) && Number.isFinite(ma20) && Number.isFinite(ma60)
+    && close > ma5 && ma5 > ma20 && ma20 > ma60;
+}
+
+/**
+ * KD 對週期分數的貢獻（趨勢濾網加權）。
+ * 強勢多頭排列下 KD 進超買區（K ≥ 80）：空方 KD 訊號（K 在 D 下、死亡交叉、超買扣分）
+ * 一律降為中性（貢獻歸零、不扣分），但絕不反手變成多方加分——降權只到中性為止。
+ * 原本就是多方排列（K 在 D 上）的正分保留，超買扣分照扣，不因趨勢強就放大。
+ * 不在強勢多頭排列、或 K 未進超買區時，完全照原權重。
+ */
+export function kdScoreContribution(
+  k: number | null,
+  d: number | null,
+  prevK: number | null | undefined,
+  prevD: number | null | undefined,
+  strongUptrend: boolean,
+): number {
+  if (k === null || d === null) return 0;
+  let score = k > d ? 8 : -8;
+  if (k >= 80) score -= 5;
+  if (k <= 20) score += 5;
+  if (prevK !== null && prevK !== undefined && prevD !== null && prevD !== undefined) {
+    const prevDiff = prevK - prevD;
+    const nowDiff = k - d;
+    if (prevDiff <= 0 && nowDiff > 0) score += 6;
+    if (prevDiff >= 0 && nowDiff < 0) score -= 6;
+  }
+  if (strongUptrend && k >= 80) return Math.max(0, score);
+  return score;
+}
+
+/** 量價背離的種類：創高量縮、連兩日創高量遞減。 */
+export interface VolumeDivergence {
+  kind: 'thinHigh' | 'twoHighs';
+  /** 當根量 ÷ 前 5 根均量；算不出來時 null */
+  volRatio5: number | null;
+}
+
+/**
+ * 量價背離（觀察用，不是結論）：只在兩個明確情境觸發，其餘一律不報——
+ * 1. thinHigh：當根高點是近 20 根最高、收盤上漲，但量低於前 5 根均量；
+ * 2. twoHighs：連兩根高點墊高（今日 > 昨日 > 前日），量卻連兩根遞減。
+ * 盤中未收盤（live）的量還沒走完，不觸發，避免拿半天量跟整天比。
+ */
+export function volumeDivergenceAt(bars: Bar[], idx: number): VolumeDivergence | null {
+  const bar = bars[idx];
+  if (!bar || bar.live || !(bar.volume > 0) || idx < 2) return null;
+  const prevVolumes = bars.slice(Math.max(0, idx - 5), idx).map(item => item.volume).filter(v => v > 0);
+  const avg5 = prevVolumes.length === 5 ? prevVolumes.reduce((sum, v) => sum + v, 0) / 5 : null;
+  const volRatio5 = avg5 && avg5 > 0 ? bar.volume / avg5 : null;
+
+  const [prev, prev2] = [bars[idx - 1], bars[idx - 2]];
+  if (prev && prev2 && bar.high > prev.high && prev.high > prev2.high
+    && bar.volume < prev.volume && prev.volume < prev2.volume) {
+    return { kind: 'twoHighs', volRatio5 };
+  }
+  if (idx >= 19 && avg5 !== null && bar.volume < avg5 && bar.close > prev.close) {
+    let isHigh = true;
+    for (let j = idx - 19; j < idx; j++) {
+      if (bars[j].high > bar.high) { isHigh = false; break; }
+    }
+    if (isHigh) return { kind: 'thinHigh', volRatio5 };
+  }
+  return null;
+}
+
 /** 往前找最近一筆真的有的資券資料（資券公布比 K 線慢一兩個交易日）。 */
 export function latestMargin(a: PeriodAnalysis, index: number): { point: MarginPoint; index: number } | null {
   for (let j = Math.min(index, a.margin.length - 1); j >= 0; j--) {
@@ -855,17 +933,9 @@ function scoreOf(
   let score = 0;
   const k = a.kd.k[i];
   const d = a.kd.d[i];
-  if (k !== null && d !== null) {
-    score += k > d ? 8 : -8;
-    if (k > 80) score -= 5;
-    if (k < 20) score += 5;
-    if (i >= 1 && a.kd.k[i - 1] !== null && a.kd.d[i - 1] !== null) {
-      const prevDiff = (a.kd.k[i - 1] as number) - (a.kd.d[i - 1] as number);
-      const nowDiff = k - d;
-      if (prevDiff <= 0 && nowDiff > 0) score += 6;
-      if (prevDiff >= 0 && nowDiff < 0) score -= 6;
-    }
-  }
+  // 趨勢濾網：強勢多頭排列（收盤>MA5>MA20>MA60）下 KD 超買的空方訊號降為中性，不反手加分
+  const strongUptrend = isStrongUptrend(close, a.ma5[i], a.ma20[i], a.ma60[i]);
+  score += kdScoreContribution(k, d, i >= 1 ? a.kd.k[i - 1] : null, i >= 1 ? a.kd.d[i - 1] : null, strongUptrend);
   const rsi = a.rsi[i];
   if (rsi !== null) {
     score += rsi > 50 ? 8 : -8;

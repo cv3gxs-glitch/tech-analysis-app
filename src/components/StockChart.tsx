@@ -5,6 +5,8 @@ import type { ThemeColors } from '@cubelv/sdk';
 import type { Bar, BollResult, ChannelResult, FibResult, SupportResistanceResult, TrendGear, TrendLine } from '../lib/indicators';
 import { TREND_GEARS } from '../lib/indicators';
 import { createStackedBarsView } from './StackedBars';
+import { applySavedOrder, loadLegendOrder, reorderKeys, saveLegendOrder } from '../lib/legendOrder';
+import { useLongPressDrag } from './useLongPressDrag';
 
 export interface MaSpec {
   key: string;
@@ -160,10 +162,29 @@ export function StockChart({ bars, upperLine, lowerLine, mas = [], layers, visib
   const [box, setBox] = useState({ width: 0, height: 0, mainH: 0 });
   const [chartNonce, setChartNonce] = useState(0);
   const [hoverBar, setHoverBar] = useState<{ index: number; y: number } | null>(null);
+  // 副圖圖例排序：長按標籤拖曳把常看的列移到上面，順序存 localStorage，下次打開照舊
+  const [layerOrder, setLayerOrder] = useState<string[]>(() => loadLegendOrder('tech-analysis:chart-layer-order'));
+  const orderedLayers = applySavedOrder(layers, layerOrder);
+  const layerDrag = useLongPressDrag((key, _clientX, clientY) => {
+    const labels = wrapRef.current?.querySelectorAll<HTMLElement>('[data-legend-key]');
+    if (!labels?.length) return;
+    let target = 0;
+    labels.forEach(el => {
+      if (el.dataset.legendKey === key) return;
+      const rect = el.getBoundingClientRect();
+      if (clientY > rect.top + rect.height / 2) target++;
+    });
+    const keys = orderedLayers.map(layer => layer.key);
+    const next = reorderKeys(keys, key, target);
+    if (next.join('|') !== keys.join('|')) {
+      setLayerOrder(next);
+      saveLegendOrder('tech-analysis:chart-layer-order', next);
+    }
+  });
 
   const paletteKey = colorKeyOf(colors);
   const maKey = mas.map(ma => `${ma.key}:${ma.values.length}:${ma.values[ma.values.length - 1] ?? ''}`).join('|');
-  const dataKey = layers.map(layer => `${layer.key}:${layer.unified ? 1 : 0}:${(layer.series ?? []).map(series => {
+  const dataKey = orderedLayers.map(layer => `${layer.key}:${layer.unified ? 1 : 0}:${(layer.series ?? []).map(series => {
     let count = 0;
     let last: number | null = null;
     for (const value of series.values) {
@@ -173,7 +194,7 @@ export function StockChart({ bars, upperLine, lowerLine, mas = [], layers, visib
   }).join('|')}`).join(',');
   const barsKey = `${bars.length}:${bars[bars.length - 1]?.date ?? ''}:${bars[bars.length - 1]?.close ?? ''}`;
   const logKey = logScale ? 'log' : 'lin';
-  const layerCount = layers.length;
+  const layerCount = orderedLayers.length;
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -281,11 +302,11 @@ export function StockChart({ bars, upperLine, lowerLine, mas = [], layers, visib
     }
 
     // 副圖：每列一個隱藏刻度，各自佔主圖下面的一段高度
-    const totalWeight = layers.reduce((sum, layer) => sum + Math.max(1, layer.weight ?? 1), 0) || 1;
+    const totalWeight = orderedLayers.reduce((sum, layer) => sum + Math.max(1, layer.weight ?? 1), 0) || 1;
     const subStart = mainShare;
     const subSpan = 1 - mainShare;
     let cursor = 0;
-    layers.forEach((layer, index) => {
+    orderedLayers.forEach((layer, index) => {
       const weight = Math.max(1, layer.weight ?? 1);
       const pad = subSpan > 0 ? Math.min(0.012, 3 / totalH) : 0;
       const bandTop = subStart + (cursor / totalWeight) * subSpan + pad;
@@ -630,10 +651,10 @@ export function StockChart({ bars, upperLine, lowerLine, mas = [], layers, visib
   }, [chartNonce, barsKey, paletteKey, upperLine, lowerLine, primaryLine, marks, fib, channel, boll, supportResistance, viewRange, visibleBars]);
 
   // 標題列疊在每一列的最上面，每列的文字可以分段上色
-  const totalWeight = layers.reduce((sum, layer) => sum + Math.max(1, layer.weight ?? 1), 0) || 1;
+  const totalWeight = orderedLayers.reduce((sum, layer) => sum + Math.max(1, layer.weight ?? 1), 0) || 1;
   const mainShare = box.height ? box.mainH / box.height : 1;
   let labelCursor = 0;
-  const bandTops = layers.map(layer => {
+  const bandTops = orderedLayers.map(layer => {
     const top = mainShare + (labelCursor / totalWeight) * (1 - mainShare);
     labelCursor += Math.max(1, layer.weight ?? 1);
     return top;
@@ -699,10 +720,13 @@ export function StockChart({ bars, upperLine, lowerLine, mas = [], layers, visib
           )}
         </div>
       )}
-      {!!box.height && layers.map((layer, index) => (
+      {!!box.height && orderedLayers.map((layer, index) => (
         <span
           key={layer.key}
-          className="pointer-events-none absolute left-1 z-10 inline-block max-w-[calc(100%-8px)] overflow-hidden text-ellipsis whitespace-nowrap rounded bg-[var(--background)] px-1 py-[1px] text-[10px] leading-none"
+          data-legend-key={layer.key}
+          title="長按拖曳排序：把常看的移到上面"
+          {...layerDrag.handlers(layer.key)}
+          className={`absolute left-1 z-10 inline-block max-w-[calc(100%-8px)] touch-none select-none overflow-hidden text-ellipsis whitespace-nowrap rounded bg-[var(--background)] px-1 py-[1px] text-[10px] leading-none ${layerDrag.draggingKey === layer.key ? 'cursor-grabbing opacity-70 ring-1 ring-[var(--foreground)]' : 'cursor-grab'}`}
           style={{ top: Math.round(bandTops[index] * (box.height - AXIS_H)) + 2, color: layer.labelColor ?? 'var(--muted-foreground)' }}
         >
           {layer.parts

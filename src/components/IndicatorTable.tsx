@@ -81,50 +81,63 @@ export function IndicatorTable({ rows, active, colors, onToggle, upIsRed = true 
         )}
       </div>
 
-      <div className="divide-y divide-[var(--border)]/60">
-        {onRows.map(row => {
-          const open = expanded.has(row.key);
-          const color = indicatorColor(row.key, colors);
-          const toneClass = row.tone === 'up'
-            ? (upIsRed ? 'text-[var(--chart-cherryRed)]' : 'text-[var(--chart-mintGreen)]')
-            : row.tone === 'down'
-              ? (upIsRed ? 'text-[var(--chart-mintGreen)]' : 'text-[var(--chart-cherryRed)]')
-              : 'text-[var(--foreground)]';
-          return (
-            <div
-              key={row.key}
-              role="button"
-              tabIndex={0}
-              aria-expanded={open}
-              className="flex cursor-pointer select-none items-start gap-1.5 px-[5px] py-[5px] transition-colors hover:bg-[var(--accent)]/50"
-              {...pointerHandlers(() => pressRow(row.key, true))}
-              onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pressRow(row.key, true); } }}
-            >
-              <span className="mt-[6px] h-3 w-0.5 shrink-0 rounded-full" style={{ background: color }} />
-              <p className="min-w-0 flex-1 text-[11.5px] leading-5">
-                <span className="font-semibold text-[var(--foreground)]">{row.name}</span>
-                <span className="mx-1 text-[var(--muted-foreground)]">·</span>
-                <span className={`font-mono tabular-nums ${toneClass}`}>{row.value}</span>
-                <span className="text-[var(--foreground)]">，{row.state}</span>
-                {open && (
-                  <span className="text-[var(--muted-foreground)]">；{row.direction}。{row.stat}</span>
-                )}
-                {!open && <span className="text-[var(--muted-foreground)]">…</span>}
-              </p>
-              <button
-                type="button"
-                aria-label="關掉這條指標"
-                title="關掉：圖上不再畫這條"
-                onPointerDown={event => event.stopPropagation()}
-                onPointerUp={event => event.stopPropagation()}
-                onClick={event => { event.stopPropagation(); pressSwitch(row.key); }}
-                className="-mr-0.5 mt-px shrink-0 rounded p-0.5 text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-              >
-                {renderIcon('eye', { className: 'size-3.5', 'aria-hidden': true })}
-              </button>
-            </div>
-          );
-        })}
+      {/* 判讀表：欄位固定寬、整表橫向捲動；第一欄（指標名）sticky 固定在左邊（≤80px），
+          深色底＋右側陰影，捲到右邊也知道這一列在講哪個指標。眼睛欄 sticky 在右邊，不用捲過去才按得到。 */}
+      <div className="overflow-x-auto [overscroll-behavior-x:contain] [scrollbar-width:thin]">
+        <div className="min-w-[620px]">
+          <div className="grid grid-cols-[76px_150px_190px_minmax(220px,1fr)_36px] items-center border-b border-[var(--border)]/60 text-[10px] font-medium text-[var(--muted-foreground)]">
+            <span className="sticky left-0 z-10 bg-[var(--card)] px-[5px] py-[3px] shadow-[6px_0_10px_-4px_rgba(0,0,0,0.85)]">指標</span>
+            <span className="px-[5px] py-[3px]">數值</span>
+            <span className="px-[5px] py-[3px]">狀態</span>
+            <span className="px-[5px] py-[3px]">方向與歷史（點列展開）</span>
+            <span className="sticky right-0 z-10 bg-[var(--card)] px-[5px] py-[3px] text-center shadow-[-6px_0_10px_-4px_rgba(0,0,0,0.85)]">開關</span>
+          </div>
+          <div className="divide-y divide-[var(--border)]/60">
+            {onRows.map(row => {
+              const open = expanded.has(row.key);
+              const color = indicatorColor(row.key, colors);
+              const toneClass = row.tone === 'up'
+                ? (upIsRed ? 'text-[var(--chart-cherryRed)]' : 'text-[var(--chart-mintGreen)]')
+                : row.tone === 'down'
+                  ? (upIsRed ? 'text-[var(--chart-mintGreen)]' : 'text-[var(--chart-cherryRed)]')
+                  : 'text-[var(--foreground)]';
+              return (
+                <div
+                  key={row.key}
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={open}
+                  className="grid cursor-pointer select-none grid-cols-[76px_150px_190px_minmax(220px,1fr)_36px] items-start text-[11.5px] leading-5 transition-colors hover:bg-[var(--accent)]/50"
+                  {...pointerHandlers(() => pressRow(row.key, true))}
+                  onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pressRow(row.key, true); } }}
+                >
+                  <span className="sticky left-0 z-10 flex w-[76px] items-start gap-1 bg-[var(--card)] px-[5px] py-[5px] shadow-[6px_0_10px_-4px_rgba(0,0,0,0.85)]">
+                    <span className="mt-[5px] h-3 w-0.5 shrink-0 rounded-full" style={{ background: color }} />
+                    <span className="min-w-0 truncate font-semibold text-[var(--foreground)]" title={row.name}>{row.name}</span>
+                  </span>
+                  <span className={`px-[5px] py-[5px] font-mono tabular-nums ${toneClass}`}>{row.value}</span>
+                  <span className="px-[5px] py-[5px] text-[var(--foreground)]">{row.state}</span>
+                  <span className="px-[5px] py-[5px] text-[var(--muted-foreground)]">
+                    {open ? `${row.direction}。${row.stat}` : '…'}
+                  </span>
+                  <span className="sticky right-0 z-10 flex justify-center bg-[var(--card)] px-[5px] py-[5px] shadow-[-6px_0_10px_-4px_rgba(0,0,0,0.85)]">
+                    <button
+                      type="button"
+                      aria-label="關掉這條指標"
+                      title="關掉：圖上不再畫這條"
+                      onPointerDown={event => event.stopPropagation()}
+                      onPointerUp={event => event.stopPropagation()}
+                      onClick={event => { event.stopPropagation(); pressSwitch(row.key); }}
+                      className="shrink-0 rounded p-0.5 text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                    >
+                      {renderIcon('eye', { className: 'size-3.5', 'aria-hidden': true })}
+                    </button>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       {/* 未開啟的收成一排膠囊：標題固定左邊不跟著滑，滑到後面還知道這排是什麼。
