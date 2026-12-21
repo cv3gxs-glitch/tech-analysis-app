@@ -1,0 +1,69 @@
+name: 編 Android 安裝檔
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 還原簽章金鑰
+        env:
+          SECRET_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p keystore
+          if [ -n "$SECRET_B64" ]; then
+            printf '%s' "$SECRET_B64" | base64 --decode > keystore/techanalysis.p12
+          else
+            base64 --decode android/keystore-techanalysis.p12.b64 > keystore/techanalysis.p12
+          fi
+          [ -s keystore/techanalysis.p12 ] || { echo "::error::簽章金鑰解出來是空檔"; exit 1; }
+          echo "ANDROID_KEYSTORE_PATH=$GITHUB_WORKSPACE/keystore/techanalysis.p12" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: 安裝依賴並打包網頁
+        run: |
+          npm ci
+          npm run build
+
+      - name: 產生 Android 專案設定
+        run: npx cap sync android
+
+      - name: 編譯
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || '18a7b39246f3e84d4047d5cd' }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'techanalysis' }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || '18a7b39246f3e84d4047d5cd' }}
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease -x lintVitalRelease --no-daemon
+
+      - name: 發成 Release 安裝檔
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk /tmp/tech-analysis.apk
+          TAG="build-${GITHUB_RUN_NUMBER}"
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" /tmp/tech-analysis.apk --title "技術分析 App 建置 ${GITHUB_RUN_NUMBER}" --notes "技術分析 App 安裝檔（版本 1.0.00，建置 ${GITHUB_RUN_NUMBER}）"
