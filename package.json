@@ -1,13 +1,14 @@
 {
   "name": "tech-analysis-app",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "cap:sync": "cap sync"
+    "cap:sync": "cap sync",
+    "test": "node tests/run.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",

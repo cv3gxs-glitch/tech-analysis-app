@@ -1,10 +1,13 @@
+import { useEffect, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@cubelv/sdk';
+import { checkForUpdate, type UpdateInfo } from '../lib/updateCheck';
 
-export const PLUGIN_VERSION = '1.0.00';
-export const PLUGIN_AUTHOR = '平凡人';
+export const PLUGIN_VERSION = '1.0.1';
+export const PLUGIN_AUTHOR = '平平凡人';
 
 /** 只有這一版的更新；上一版的內容發布時併進下面的特色重點。 */
 const LATEST_UPDATE: string[] = [
+  '1.0.1：美股週線／月線改為真合併、台股價格標示未還原權息、加入 App 內更新檢查，簽章金鑰移出 repo 改由 GitHub Secrets 注入。',
   '獨立的技術分析 App 首版：把 CubeLV「技術分析」插件的 K 線、指標判讀、趨勢線、斐波那契回檔、布林通道、統計通道、支撐壓力、今日決策、三週期狀態表與 AI 綜合判定整套搬過來。',
   '資料來源改成公開資料：日 K 與融資融券用 FinMind，盤中報價與全市場排行用證交所與櫃買中心的即時報價介面，分鐘 K 與美股走 Yahoo；台股上市、上櫃、興櫃與美股都支援。',
   '盤中四線的即時報價每 5 秒更新一次（收盤時 30 秒），用交易所報價直接補正在走的那一根分鐘 K。',
@@ -73,6 +76,35 @@ const FEATURES: { title: string; text: string }[] = [
 ];
 
 export function AboutDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const [authorOpen, setAuthorOpen] = useState(false);
+  const [tapCount, setTapCount] = useState(0);
+  const [update, setUpdate] = useState<UpdateInfo | null>(null);
+  const [updateMsg, setUpdateMsg] = useState('');
+  const lastTap = useRef(0);
+
+  useEffect(() => {
+    if (!open) { setAuthorOpen(false); setTapCount(0); }
+  }, [open]);
+
+  const onVersionTap = () => {
+    const now = Date.now();
+    const next = now - lastTap.current > 1500 ? 1 : tapCount + 1;
+    lastTap.current = now;
+    setTapCount(next);
+    if (next >= 10) { setAuthorOpen(true); setTapCount(0); }
+  };
+
+  const onCheckUpdate = async () => {
+    setUpdateMsg('檢查中…');
+    try {
+      const info = await checkForUpdate(PLUGIN_VERSION);
+      setUpdate(info);
+      setUpdateMsg(info.hasUpdate ? `有新版 v${info.latestVersion}` : '已是最新版');
+    } catch {
+      setUpdateMsg('檢查失敗，請確認網路後再試');
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
@@ -80,10 +112,29 @@ export function AboutDialog({ open, onOpenChange }: { open: boolean; onOpenChang
           <DialogTitle>關於技術分析</DialogTitle>
         </DialogHeader>
         <div className="max-h-[62vh] space-y-4 overflow-y-auto py-1 pr-1">
-          <div className="flex items-baseline justify-between">
+          <button type="button" onClick={onVersionTap} className="flex w-full items-baseline justify-between py-1 text-left" aria-label="版本">
             <span className="text-sm text-[var(--muted-foreground)]">版本</span>
-            <span className="text-sm tabular-nums">v{PLUGIN_VERSION}</span>
+            <span className="text-sm tabular-nums">v{PLUGIN_VERSION}{tapCount >= 7 ? `（再按 ${10 - tapCount} 次）` : ''}</span>
+          </button>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm text-[var(--muted-foreground)]">更新</span>
+            <span className="flex items-center gap-2">
+              {updateMsg ? <span className="text-xs text-[var(--muted-foreground)]">{updateMsg}</span> : null}
+              {update?.hasUpdate && (update.downloadUrl || update.releaseUrl) ? (
+                <a className="text-sm underline" href={update.downloadUrl ?? update.releaseUrl ?? '#'} target="_blank" rel="noreferrer">下載新版</a>
+              ) : null}
+              <button type="button" onClick={onCheckUpdate} className="rounded-md border border-[var(--border)] px-2 py-1 text-sm">檢查更新</button>
+            </span>
           </div>
+          {authorOpen ? (
+            <div className="space-y-2 rounded-md border border-[var(--border)] px-3 py-3">
+              <div className="text-base font-semibold">作者版</div>
+              <div className="text-sm">作者：{PLUGIN_AUTHOR}</div>
+              <div className="text-sm">技術分析 App v{PLUGIN_VERSION}</div>
+              <p className="text-xs leading-5 text-[var(--muted-foreground)]">台股與美股 K 線、指標判讀、趨勢線、布林通道、支撐壓力、盤中四線與當沖條件。資料來源：FinMind、證交所、櫃買中心、Yahoo Finance。台股價格未還原權息。僅供研究參考，不構成投資建議。</p>
+              <button type="button" onClick={() => setAuthorOpen(false)} className="rounded-md border border-[var(--border)] px-2 py-1 text-sm">關閉作者版</button>
+            </div>
+          ) : null}
           <div className="flex items-baseline justify-between">
             <span className="text-sm text-[var(--muted-foreground)]">開發</span>
             <span className="text-sm">{PLUGIN_AUTHOR}</span>
@@ -111,7 +162,7 @@ export function AboutDialog({ open, onOpenChange }: { open: boolean; onOpenChang
           </div>
 
           <p className="text-xs leading-5 text-[var(--muted-foreground)]">
-            資料來源：日 K 與融資融券為 FinMind，台股即時報價與全市場排行為證交所與櫃買中心公開介面，分鐘 K 與美股行情為 Yahoo Finance。判讀與勝率都在你的裝置上即時計算，資料僅供研究參考，不構成投資建議；行情可能有延遲或錯誤，交易前請以券商與交易所公告為準。
+            資料來源：日 K 與融資融券為 FinMind（台股價格為未還原權息原始價，除權息日可能出現跳空，指標請留意），台股即時報價與全市場排行為證交所與櫃買中心公開介面，分鐘 K 與美股行情為 Yahoo Finance。判讀與勝率都在你的裝置上即時計算，資料僅供研究參考，不構成投資建議；行情可能有延遲或錯誤，交易前請以券商與交易所公告為準。
           </p>
         </div>
       </DialogContent>

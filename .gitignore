@@ -19,3 +19,6 @@ keystore.properties
 .DS_Store
 *.iml
 .vscode/
+
+*.p12.b64
+android/keystore-*.b64

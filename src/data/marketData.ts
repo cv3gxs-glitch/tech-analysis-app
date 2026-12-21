@@ -17,7 +17,7 @@ const weekStart = (ymd: string): string => {
 };
 
 /** 台股日 K 合併成週 K／月 K：date 是期間第一個交易日、lastDate 是期間最後一個交易日 */
-function resampleTw(bars: Bar[], period: 'week' | 'month'): Bar[] {
+export function resampleBars(bars: Bar[], period: 'week' | 'month'): Bar[] {
   const out: Bar[] = [];
   let currentKey = '';
   for (const bar of bars) {
@@ -76,12 +76,12 @@ async function history(market: string, symbol: string, options: HistoryOptions):
     return { bars: await usDaily(market, symbol, limit) };
   }
   if (interval === '1w') {
-    if (tw || esb) return { bars: resampleTw(await twDaily(symbol, 2600, 'w'), 'week').slice(-limit) };
-    return { bars: await usDaily(market, symbol, limit) };
+    if (tw || esb) return { bars: resampleBars(await twDaily(symbol, 2600, 'w'), 'week').slice(-limit) };
+    return { bars: resampleBars(await usDaily(market, symbol, limit * 8), 'week').slice(-limit) };
   }
   if (interval === '1mo') {
-    if (tw || esb) return { bars: resampleTw(await twDaily(symbol, 6000, 'm'), 'month').slice(-limit) };
-    return { bars: await usDaily(market, symbol, limit) };
+    if (tw || esb) return { bars: resampleBars(await twDaily(symbol, 6000, 'm'), 'month').slice(-limit) };
+    return { bars: resampleBars(await usDaily(market, symbol, limit * 32), 'month').slice(-limit) };
   }
   if (interval === '1m' || interval === '5m' || interval === '15m' || interval === '60m') {
     if (esb) return { bars: [] };

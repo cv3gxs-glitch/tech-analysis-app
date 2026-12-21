@@ -19,3 +19,9 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Capacitor bridge / plugins are reached by reflection from JS
+-keep class com.cubelv.techanalysis.** { *; }
+-keep class com.getcapacitor.** { *; }
+-keepattributes Signature
+-keepattributes *Annotation*
