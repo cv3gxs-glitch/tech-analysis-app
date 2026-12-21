@@ -46,21 +46,39 @@ export function TechAnalysisHome() {
   // 第一次打開時，把使用者自己在 AI 智能公司填過的四腦金鑰複製過來一次
   useEffect(() => {
     if (!config || config.keysMigrated === '1') return;
+    
+    // 確保只執行一次，並加入更嚴謹的判斷
     const fields = ['agnesKey', 'groqKey', 'cohereKey', 'nvidiaKey'];
-    if (fields.some(field => String(config[field] || '').trim())) {
+    const hasExistingKeys = fields.some(field => String(config[field] || '').trim());
+    
+    if (hasExistingKeys) {
       void updateTechAnalysisConfig({ keysMigrated: '1' } as any);
       return;
     }
+
     const note = (notes as any[])?.find(item => item?.name === '_designplus_keys_internal');
-    if (!note?.content) return;
+    if (!note?.content) {
+       void updateTechAnalysisConfig({ keysMigrated: '1' } as any);
+       return;
+    }
+
     try {
       const parsed = JSON.parse(note.content);
       const patch: any = { keysMigrated: '1' };
+      let found = false;
       for (const field of fields) {
-        if (typeof parsed?.[field] === 'string' && parsed[field].trim()) patch[field] = parsed[field].trim();
+        if (typeof parsed?.[field] === 'string' && parsed[field].trim()) {
+           patch[field] = parsed[field].trim();
+           found = true;
+        }
       }
-      void updateTechAnalysisConfig(patch);
-    } catch {
+      if (found) {
+         void updateTechAnalysisConfig(patch);
+      } else {
+         void updateTechAnalysisConfig({ keysMigrated: '1' } as any);
+      }
+    } catch (e) {
+      console.error('Failed to migrate keys:', e);
       void updateTechAnalysisConfig({ keysMigrated: '1' } as any);
     }
   }, [config, notes]);

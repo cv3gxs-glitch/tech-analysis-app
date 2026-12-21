@@ -698,6 +698,14 @@ export function calcTrend(bars: Bar[], window = 120, key = '', gear: TrendGear =
       if (!Number.isFinite(high) || !Number.isFinite(low)) return empty;
       upper = flatLine(from, high, last);
       lower = flatLine(from, low, last);
+      // 在 fallback 模式下，檢查是否已突破近 20 根的高低點
+      if (close > high) {
+        upperBrokenAt = last;
+        upper.brokenAt = last;
+      } else if (close < low) {
+        lowerBrokenAt = last;
+        lower.brokenAt = last;
+      }
     }
   }
 
