@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@cubelv/sdk';
 import { checkForUpdate, type UpdateInfo } from '../lib/updateCheck';
 
-export const PLUGIN_VERSION = '1.0.03';
+import pkg from '../../package.json';
+
+export const PLUGIN_VERSION: string = pkg.version;
 export const PLUGIN_AUTHOR = '平平凡人';
 
 /** 只有這一版的更新；上一版的內容發布時併進下面的特色重點。 */

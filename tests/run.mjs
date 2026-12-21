@@ -35,7 +35,7 @@ const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url),
 const gradle = readFileSync(new URL('../android/app/build.gradle', import.meta.url), 'utf8');
 const about = readFileSync(new URL('../src/components/AboutDialog.tsx', import.meta.url), 'utf8');
 assert.ok(gradle.includes(`versionName "${pkg.version}"`), 'gradle versionName matches package.json');
-assert.ok(about.includes(`PLUGIN_VERSION = '${pkg.version}'`), 'AboutDialog version matches package.json');
+assert.ok(about.includes("from '../../package.json'") && about.includes('PLUGIN_VERSION: string = pkg.version'), 'AboutDialog version is single-sourced from package.json');
 assert.ok(/versionCode \d+/.test(gradle));
 // Version format a.b.cd (e.g. 1.0.02); pipeline auto-bumps, so don't hard-code the value
 assert.ok(/^\d+\.\d+\.\d{2}$/.test(pkg.version), 'version format a.b.cd');
