@@ -7,6 +7,14 @@ export interface UpdateInfo {
   hasUpdate: boolean;
 }
 
+/**
+ * 公開更新清單（gist）：repo 為私有時 Releases API 未登入讀不到，
+ * 改由編譯流水線發布後把 { versionName, apkUrl, releaseUrl } 寫進這個公開 gist。
+ */
+export const UPDATE_MANIFEST_URL =
+  'https://gist.githubusercontent.com/cv3gxs-glitch/84f29c8e3da960aee503ecee97790806/raw/tech-analysis-app.json';
+
+/** 版號格式 a.b.cd（如 1.0.02）：逐段以數字比較，cd 段的 02 即 2。 */
 export function compareVersions(a: string, b: string): number {
   const pa = a.replace(/^v/, '').split('.').map(n => Number(n) || 0);
   const pb = b.replace(/^v/, '').split('.').map(n => Number(n) || 0);
@@ -17,18 +25,20 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-/** 查 GitHub Releases 最新版；tag 格式 v<version>，資產為 APK。 */
+interface UpdateManifest {
+  versionName?: string;
+  apkUrl?: string;
+  releaseUrl?: string;
+}
+
+/** 讀公開 gist 更新清單檢查新版；加時間戳避免 raw 快取拿到舊清單。 */
 export async function checkForUpdate(currentVersion: string): Promise<UpdateInfo> {
-  const data = await getJson<any>('https://api.github.com/repos/cv3gxs-glitch/tech-analysis-app/releases/latest', {
-    Accept: 'application/vnd.github+json',
-  });
-  const latestVersion = String(data?.tag_name ?? '').replace(/^v/, '');
-  const assets: any[] = Array.isArray(data?.assets) ? data.assets : [];
-  const apk = assets.find(asset => String(asset?.name ?? '').endsWith('.apk'));
+  const data = await getJson<UpdateManifest>(`${UPDATE_MANIFEST_URL}?t=${Date.now()}`);
+  const latestVersion = String(data?.versionName ?? '').replace(/^v/, '');
   return {
     latestVersion,
-    downloadUrl: apk?.browser_download_url ?? null,
-    releaseUrl: data?.html_url ?? null,
+    downloadUrl: data?.apkUrl ?? null,
+    releaseUrl: data?.releaseUrl ?? null,
     hasUpdate: !!latestVersion && compareVersions(latestVersion, currentVersion) > 0,
   };
 }

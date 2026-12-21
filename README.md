@@ -1,6 +1,6 @@
 # 技術分析 App
 
-台股＋美股 K 線、指標判讀、趨勢線、布林通道、支撐壓力、盤中四線與當沖條件。React + Capacitor Android App，作者：平凡人。
+台股＋美股 K 線、指標判讀、趨勢線、布林通道、支撐壓力、盤中四線與當沖條件。React + Capacitor Android App，作者：平平凡人。
 
 ## 功能
 
@@ -8,7 +8,7 @@
 - MA、KD、RSI、MACD、布林通道、乖離率、趨勢線、斐波那契、支撐壓力
 - 今日決策三閘門、AI 三週期綜合判定（自填免費金鑰）
 - 盤中四線盯盤、當沖條件檢核與全市場候選掃描
-- 融資融券、自選清單、App 內更新檢查（GitHub Releases）
+- 融資融券、自選清單、App 內更新檢查（公開 gist 更新清單）
 
 ## 資料來源
 
@@ -32,6 +32,6 @@ npx cap sync android
 - `ANDROID_KEY_ALIAS`
 - `ANDROID_KEY_PASSWORD`
 
-缺少任一 secret 編譯會直接失敗並說明。Release tag 為 `v<package.json version>`，App 內更新檢查讀 GitHub Releases 最新版。
+缺少任一 secret 編譯會直接失敗並說明。版號格式 `a.b.cd`（如 1.0.02），編譯流水線會自動遞增；App 內更新檢查讀公開 gist 更新清單（versionName／apkUrl／releaseUrl），不依賴私有 repo 的 Releases API。
 
 注意：舊金鑰曾出現在 repo 歷史中，建議改用新金鑰並把新金鑰只放 Secrets（換金鑰後舊版需重裝一次才能更新）。
