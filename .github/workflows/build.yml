@@ -1,71 +1,57 @@
-name: 編 Android 安裝檔
-
+name: 編 Android 安裝檔（正式版）
 on:
   workflow_dispatch:
   push:
     branches: [main]
-
 concurrency:
   group: android-apk-${{ github.ref }}
   cancel-in-progress: true
-
 permissions:
   contents: write
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: 還原簽章金鑰
+      - name: 還原簽章金鑰（只從 GitHub Secrets）
         env:
           SECRET_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
+          if [ -z "$SECRET_B64" ]; then echo "::error::缺少 ANDROID_KEYSTORE_BASE64 secret"; exit 1; fi
           mkdir -p keystore
-          if [ -n "$SECRET_B64" ]; then
-            printf '%s' "$SECRET_B64" | base64 --decode > keystore/techanalysis.p12
-            echo "ANDROID_KEYSTORE_PATH=$GITHUB_WORKSPACE/keystore/techanalysis.p12" >> "$GITHUB_ENV"
-          elif [ -f "android/keystore-techanalysis.p12.b64" ]; then
-            base64 --decode android/keystore-techanalysis.p12.b64 > keystore/techanalysis.p12
-            echo "ANDROID_KEYSTORE_PATH=$GITHUB_WORKSPACE/keystore/techanalysis.p12" >> "$GITHUB_ENV"
-          else
-            echo "未提供簽章金鑰，跳過簽章步驟。"
-          fi
+          printf '%s' "$SECRET_B64" | base64 --decode > keystore/app.p12
+          [ -s keystore/app.p12 ] || { echo "::error::簽章金鑰解出來是空檔"; exit 1; }
+          echo "ANDROID_KEYSTORE_PATH=$GITHUB_WORKSPACE/keystore/app.p12" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
           cache: npm
-
-      - uses: actions/setup-java@v5
+      - name: 安裝依賴、測試、打包網頁
+        run: |
+          npm ci
+          npm test --if-present
+          npm run build
+      - name: 同步 Android 專案
+        run: npx cap sync android
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
-
-      - name: 安裝依賴並打包網頁
-        run: |
-          npm ci
-          npm run build
-
-      - name: 產生 Android 專案設定
-        run: npx cap sync android
-
-      - name: 編譯
+      - name: 編譯（正式版）
         env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || '18a7b39246f3e84d4047d5cd' }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'techanalysis' }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || '18a7b39246f3e84d4047d5cd' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleRelease -x lintVitalRelease --no-daemon
-
       - name: 發成 Release 安裝檔
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk /tmp/tech-analysis.apk
+          APK=$(find . -path "*/build/outputs/apk/release/*.apk" -type f | sort | head -1)
+          [ -n "$APK" ] || { echo "::error::找不到 release APK"; exit 1; }
           TAG="build-${GITHUB_RUN_NUMBER}"
-          gh release delete "$TAG" --yes --cleanup-tag || true
-          gh release create "$TAG" /tmp/tech-analysis.apk --title "技術分析 App 建置 ${GITHUB_RUN_NUMBER}" --notes "技術分析 App 安裝檔（版本 1.0.00，建置 ${GITHUB_RUN_NUMBER}）"
+          gh release create "$TAG" "$APK" --title "$TAG" --notes "正式版安裝檔（建置 ${GITHUB_RUN_NUMBER}）" || gh release upload "$TAG" "$APK" --clobber
