@@ -2,6 +2,9 @@
 # （workflow 必須放在那個路徑；pipeline/ 底下這份是文件／來源，改了要同步）
 # 作用：排程跑 pipeline 產生 snapshot.json，推到 tech-analysis-data repo，
 # 前端從 raw.githubusercontent 讀，不再依賴本機／token 過期。
+# 注意：本 repo 會被「AI 智能公司」一鍵流水線覆寫，且該流水線會刪掉
+# 目標 repo 的多餘 workflow——所以 .github/workflows/ 底下那份若被刪，
+# 流水線跑完後要重新複製一次（這是已知限制，不是 bug）。
 name: golden-snapshot
 on:
   schedule:
