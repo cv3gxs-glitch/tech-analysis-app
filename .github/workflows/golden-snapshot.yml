@@ -5,8 +5,8 @@
 name: golden-snapshot
 on:
   schedule:
-    - cron: "30 10 * * 1-5"   # 台灣 18:30 盤後
-    - cron: "0 */3 * * *"     # FinMind 財報分批回補
+        - cron: "*/30 * * * *"  # every 30 minutes
+
   workflow_dispatch:
 permissions:
   contents: write
