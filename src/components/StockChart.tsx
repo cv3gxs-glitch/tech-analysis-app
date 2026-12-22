@@ -540,7 +540,7 @@ export function StockChart({ bars, upperLine, lowerLine, mas = [], layers, visib
       const confirmed = (line.touches ?? 0) >= 3 || !!opt.solid;
       const lineSeries = addSeries({
         color,
-        lineWidth: opt.primary ? 3 : 1,
+        lineWidth: 1,
         lineStyle: confirmed ? LineStyle.Solid : LineStyle.Dashed,
         priceLineVisible: false,
         lastValueVisible: false,
