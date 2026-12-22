@@ -208,3 +208,18 @@ console.log('golden tests ok');
   if(!gp.includes('DecisionTag')||!dc.includes('DecisionTag'))throw new Error('tag must be shared');
   console.log('decision-tag guard ok');
 }
+
+// 黃金回補守門：額度預算、每檔 3 請求、checkpoint、發布不丟進度
+{
+  const py = readFileSync(new URL('../pipeline/golden_snapshot.py', import.meta.url), 'utf8');
+  const wf = readFileSync(new URL('../pipeline/golden-snapshot.workflow.yml', import.meta.url), 'utf8');
+  assert.ok(!py.includes('TaiwanStockBalanceSheet'), 'ROE derived, no balance-sheet request');
+  assert.ok(py.includes('MAIN_PARTS = ("core", "price", "inst")'), 'main backfill is 3 requests per stock');
+  assert.ok(py.includes('GOLDEN_FIN_REQUESTS') && py.includes('"570" if token else "285"'), 'quota-aware request budget');
+  assert.ok(py.includes('ThreadPoolExecutor') && py.includes('save_state(state)'), 'parallel + checkpoint');
+  assert.ok(py.includes('fallback_universe'), 'universe fallback keeps backfill moving');
+  assert.ok(wf.includes('GOLDEN_FIN_LIMIT: "220"'), 'batch limit raised to 220');
+  assert.ok(wf.includes('cron: "7,27,47 * * * *"'), 'cron offset from peak minutes');
+  assert.ok(wf.includes('if: always()') && wf.includes('git pull --rebase'), 'publish always + push retry');
+  console.log('golden backfill guard ok');
+}

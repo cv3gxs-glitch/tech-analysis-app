@@ -5,7 +5,9 @@
 name: golden-snapshot
 on:
   schedule:
-    - cron: "*/20 * * * *"   # 每 20 分鐘：盤後快照＋FinMind 財報分段回補
+    # 每 20 分鐘，但避開整點/20/40 分的排程尖峰（GitHub 尖峰時段
+    # 常延遲甚至丟棄排程，看起來就像回補停住）
+    - cron: "7,27,47 * * * *"
   workflow_dispatch:
 permissions:
   contents: write
@@ -15,6 +17,7 @@ concurrency:
 jobs:
   snapshot:
     runs-on: ubuntu-latest
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,22 +31,44 @@ jobs:
           restore-keys: golden-fin-
       - name: 產生快照
         env:
-          GOLDEN_FIN_LIMIT: "150"
+          # 每輪最多 220 檔；實際檔數由 FinMind 請求預算決定
+          # （未登入 285 次/輪、有 FINMIND_TOKEN 570 次/輪，每檔 3 次）
+          GOLDEN_FIN_LIMIT: "220"
+          GOLDEN_WORKERS: "4"
+          GOLDEN_TIME_BUDGET_SEC: "720"
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
         run: python3 pipeline/golden_snapshot.py
       - name: 發布快照（同 repo docs，不需 PUBLISH_TOKEN）
+        # 產生步驟失敗/逾時也要發布 checkpoint，進度不能整輪丟掉
+        if: always()
         run: |
           git config user.name "golden-pipeline"
           git config user.email "actions@github.com"
           git add docs/data/snapshot.json pipeline/state || true
-          git diff --cached --quiet || git commit -m "黃金選股快照更新"
+          if git diff --cached --quiet; then
+            echo "no snapshot changes"
+            exit 0
+          fi
+          git commit -m "黃金選股快照更新"
+          # 跑的期間 main 可能被其他提交推進，push 被拒就 rebase 重試，
+          # 不要因為一次 non-fast-forward 丟掉整輪回補
+          for i in 1 2 3; do
+            if git push; then
+              exit 0
+            fi
+            echo "push rejected, rebase and retry ($i)"
+            git pull --rebase origin main
+            sleep 5
+          done
           git push
       - name: 同步到 ai-company-releases（選配，失敗不擋）
+        if: always()
         continue-on-error: true
         env:
           PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
         run: |
           [ -n "$PUBLISH_TOKEN" ] || exit 0
+          [ -f docs/data/snapshot.json ] || exit 0
           git clone --depth 1 "https://x-access-token:${PUBLISH_TOKEN}@github.com/cv3gxs-glitch/ai-company-releases.git" /tmp/releases
           cp docs/data/snapshot.json /tmp/releases/golden-snapshot.json
           cd /tmp/releases
