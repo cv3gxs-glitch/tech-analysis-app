@@ -2,8 +2,6 @@
 # （workflow 必須放在那個路徑；pipeline/ 底下這份是文件／來源，改了要同步）
 # 作用：排程跑 pipeline 產生 snapshot.json，推到 tech-analysis-data repo，
 # 前端從 raw.githubusercontent 讀，不再依賴本機／token 過期。
-# 注意：Actions 排程用 UTC，且官方說明排程可能延遲數分鐘到數十分鐘；
-#       公開 repo 若 60 天無活動，排程會被自動停用（workflow_dispatch 可手動觸發）。
 name: golden-snapshot
 on:
   schedule:
@@ -18,15 +16,11 @@ concurrency:
 jobs:
   snapshot:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
-      - name: Install dependencies (fresh env)
-        run: pip install -r requirements.txt
       - name: Restore FinMind token cache
         uses: actions/cache@v4
         with:
