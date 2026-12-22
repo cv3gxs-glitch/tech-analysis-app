@@ -11,7 +11,7 @@ import { fmtTickPrice, roundToTick, tickSize } from './tickFormat';
 
 export type DayTradeSide = 'long' | 'short';
 export type DayTradeStatus = 'enter' | 'wait' | 'guard' | 'idle';
-export type ConditionKey = 'vwap' | 'trend' | 'orderFlow' | 'volume' | 'breakout';
+export type ConditionKey = 'vwap' | 'trend' | 'volumePrice' | 'orderFlow' | 'volume' | 'breakout';
 
 export interface DayTradeThresholds {
   /** 外盤比／內盤比門檻（0.55＝55%） */
@@ -237,6 +237,7 @@ function buildSideItems(side: DayTradeSide, bars: Bar[], lines: FourLines, quote
   const vwap = lines.vwap[i];
   const fast = lines.fast[i];
   const slow = lines.slow[i];
+  const volumePrice = lines.volumePrice[i];
   const isLong = side === 'long';
   const items: ConditionItem[] = [];
 
@@ -262,7 +263,15 @@ function buildSideItems(side: DayTradeSide, bars: Bar[], lines: FourLines, quote
     items.push({ key: 'trend', label: isLong ? '快線在慢線上方' : '快線在慢線下方', pass: false, detail: '—' });
   }
 
-  // 3. 外盤比／內盤比（只有台股上市櫃有內外盤，美股不適用）
+  // 3. 量價線 vs 均價線（四線的最後一條，移植時漏掉，補回）
+  if (volumePrice !== null && volumePrice !== undefined && Number.isFinite(volumePrice) && vwap !== null && vwap !== undefined && Number.isFinite(vwap)) {
+    const pass = isLong ? volumePrice > vwap : volumePrice < vwap;
+    items.push({ key: 'volumePrice', label: isLong ? '量價線在均價線上方' : '量價線在均價線下方', pass, detail: volumePrice > vwap ? '量價 > 均價' : volumePrice < vwap ? '量價 < 均價' : '同價' });
+  } else {
+    items.push({ key: 'volumePrice', label: isLong ? '量價線在均價線上方' : '量價線在均價線下方', pass: false, detail: '—' });
+  }
+
+  // 4. 外盤比／內盤比（只有台股上市櫃有內外盤，美股不適用）
   const outer = Number(quote?.outerVolume);
   const inner = Number(quote?.innerVolume);
   const sidesDate = quote?.sidesDate ?? '';
@@ -280,7 +289,7 @@ function buildSideItems(side: DayTradeSide, bars: Bar[], lines: FourLines, quote
     items.push({ key: 'orderFlow', label: isLong ? '外盤比' : '內盤比', pass: null, detail: '不適用' });
   }
 
-  // 4. 量能夠：當根量倍數，或預估今日量達到昨日量
+  // 5. 量能夠：當根量倍數，或預估今日量達到昨日量
   const lastBar = bars[i];
   const prevBars = bars.slice(Math.max(0, i - 20), i);
   const avgPrev = prevBars.length >= 5 ? prevBars.reduce((sum, bar) => sum + bar.volume, 0) / prevBars.length : 0;
@@ -298,7 +307,7 @@ function buildSideItems(side: DayTradeSide, bars: Bar[], lines: FourLines, quote
   else if (estRatio !== null) volumeDetail = `預估 ${estRatio.toFixed(1)} 倍昨量`;
   items.push({ key: 'volume', label: '量能夠', pass: volumePass, detail: volumeDetail });
 
-  // 5. 創當日新高／新低
+  // 6. 創當日新高／新低
   const tick = tickSize(market, close);
   const eps = tick * 0.001;
   const breakHigh = stats.todayHigh !== null && close >= stats.todayHigh - eps;
@@ -317,6 +326,7 @@ function buildSideItems(side: DayTradeSide, bars: Bar[], lines: FourLines, quote
   const missing = counted.filter(item => item.pass === false).map(item => {
     if (item.key === 'vwap') return isLong ? '均價線' : '均價線';
     if (item.key === 'trend') return '四線排列';
+    if (item.key === 'volumePrice') return '量價線';
     if (item.key === 'orderFlow') return isLong ? '外盤比' : '內盤比';
     if (item.key === 'volume') return '量能';
     return isLong ? '新高' : '新低';
@@ -598,4 +608,4 @@ export function evaluatePosition(position: DayTradePosition, priceInput: number 
   };
 }
 
-export const dayTradePlainNote = '當沖條件：方向跟「現在怎麼看」一致，偏多查多方、偏空查空方，多空糾結兩套都算取過得比較多的一套。五項是站上（跌破）均價線、快線在慢線上方（下方）、外盤（內盤）比、量能夠、創當日新高（新低）。開盤 35 分鐘內不發訊號；全過才給進場區間、停損與目標價（停損取均價線與開盤價較近者退一格，目標是風險的 2 倍）。純提醒，不下單。';
+export const dayTradePlainNote = '當沖條件：方向跟「現在怎麼看」一致，偏多查多方、偏空查空方，多空糾結兩套都算取過得比較多的一套。六項是站上（跌破）均價線、快線在慢線上方（下方）、量價線在均價線上方（下方）、外盤（內盤）比、量能夠、創當日新高（新低）。開盤 35 分鐘內不發訊號；全過才給進場區間、停損與目標價（停損取均價線與開盤價較近者退一格，目標是風險的 2 倍）。純提醒，不下單。';

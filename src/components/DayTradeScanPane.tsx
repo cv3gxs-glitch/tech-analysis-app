@@ -61,7 +61,7 @@ const clockText = (ms: number): string => new Intl.DateTimeFormat('zh-TW', {
   timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
 }).format(new Date(ms));
 
-/** 全市場盤中候選：平台排行取候選池 → 多檔報價粗篩 → 前 20 檔抓 1 分鐘 K 做完整五項檢核。 */
+/** 全市場盤中候選：平台排行取候選池 → 多檔報價粗篩 → 前 20 檔抓 1 分鐘 K 做完整六項檢核。 */
 export function DayTradeScanPane({ colors, thresholds, existingKeys, onAdd }: Props) {
   const [rows, setRows] = useState<ScanRow[]>([]);
   const [loading, setLoading] = useState(true);

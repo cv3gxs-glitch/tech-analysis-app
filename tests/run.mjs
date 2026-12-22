@@ -140,4 +140,13 @@ const gate = readFileSync(new URL('../src/lib/gate.ts', import.meta.url), 'utf8'
 assert.ok(gate.includes('量價背離觀察') && gate.includes('不是賣出結論'), 'divergence is observation tier in gate');
 assert.ok(gate.includes('高檔中性觀察'), 'KD downgrade wording is neutral, not bullish');
 
+
+// --- 當沖六項：量價線在均價線上方不可漏（移植曾少這一項；daytrade 的相對匯入無副檔名，node 不能直接載入，用來源守門）---
+const daytrade = readFileSync(new URL('../src/lib/daytrade.ts', import.meta.url), 'utf8');
+for (const key of ['vwap', 'trend', 'volumePrice', 'orderFlow', 'volume', 'breakout']) {
+  assert.ok(daytrade.includes(`key: '${key}'`), `day-trade condition ${key} present`);
+}
+assert.ok(daytrade.includes('量價線在均價線上方') && daytrade.includes('量價線在均價線下方'), 'volumePrice condition mirrored for long/short');
+assert.ok(daytrade.includes('六項是'), 'plain note says six conditions');
+
 console.log('all tests passed');
