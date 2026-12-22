@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 技術分析桌面圖示：極簡K線（紅漲綠跌）＋金色趨勢箭頭，向量版各密度清晰 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#111111" android:pathData="M0,0h108v108h-108z"/>
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="1.47" android:pathData="M20.46,13.54L87.53999999999999,13.54A8.46,8.46 0 0 1 96.0,22.0L96.0,86.0A8.46,8.46 0 0 1 87.53999999999999,94.46L20.46,94.46A8.46,8.46 0 0 1 12.0,86.0L12.0,22.0A8.46,8.46 0 0 1 20.46,13.54Z"/>
+    <path android:fillColor="#E92829" android:pathData="M33.4,32.74h1.91v49.72h-1.91z"/>
+    <path android:fillColor="#E92829" android:pathData="M27.96,45.84h12.8v23.46h-12.8z"/>
+    <path android:fillColor="#E92829" android:pathData="M53.04,24.8h1.91v58.55h-1.91z"/>
+    <path android:fillColor="#E92829" android:pathData="M47.6,39.95h12.8v29.2h-12.8z"/>
+    <path android:fillColor="#2DAD56" android:pathData="M72.76,37.3h1.91v40.6h-1.91z"/>
+    <path android:fillColor="#2DAD56" android:pathData="M67.31,45.84h12.8v23.46h-12.8z"/>
+    <path android:fillColor="#00000000" android:strokeColor="#FCD049" android:strokeWidth="1.18" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M20.68,74.6L41.2,55.77L49.29,54.59L56.65,56.5L85.26,28.4"/>
+    <path android:fillColor="#00000000" android:strokeColor="#FCD049" android:strokeWidth="1.18" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M77.02,28.4L85.26,28.4L85.26,36.64"/>
+</vector>
