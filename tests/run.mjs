@@ -191,5 +191,6 @@ assert.ok(goldenPane.includes('變成任一成立') && goldenPane.includes('拆�
 const techViewGolden = readFileSync(new URL('../src/views/TechAnalysisView.tsx', import.meta.url), 'utf8');
 assert.ok(techViewGolden.indexOf('當沖操盤') < techViewGolden.indexOf('黃金選股'), 'golden tab right of day-trade');
 const goldenSnap = readFileSync(new URL('../src/data/goldenSnapshot.ts', import.meta.url), 'utf8');
+assert.ok(!goldenSnap.includes('golden-screener') && goldenSnap.includes('ai-company-releases/main/golden-snapshot.json') && goldenSnap.includes('tech-analysis-app/main/docs/data/snapshot.json'), 'snapshot urls moved into tech-analysis');
 assert.ok(goldenSnap.includes('FinMind') && goldenSnap.includes("'download'") && goldenSnap.includes("'parse'"), 'segmented background update, FinMind shared');
 console.log('golden tests ok');

@@ -3,12 +3,12 @@ import type { GoldenSnapshot } from '../lib/golden';
 
 /**
  * 黃金選股快照：證交所／櫃買每日盤後＋FinMind 財報回補（與技術分析共用 FinMind 資料源，
- * 快照由 golden-screener 管線產生）。檔案約 1.4MB，分段背景更新：
+ * 快照由本 repo pipeline/ 管線產生，發布到 ai-company-releases）。檔案約 1.4MB，分段背景更新：
  * 快取先顯示 → 下載 → 解析 → 存快取，每段回報進度，不擋畫面。
  */
 const SNAPSHOT_URLS = [
-  'https://cv3gxs-glitch.github.io/golden-screener/data/snapshot.json',
-  'https://raw.githubusercontent.com/cv3gxs-glitch/golden-screener/main/docs/data/snapshot.json',
+  'https://raw.githubusercontent.com/cv3gxs-glitch/ai-company-releases/main/golden-snapshot.json',
+  'https://raw.githubusercontent.com/cv3gxs-glitch/tech-analysis-app/main/docs/data/snapshot.json',
 ];
 const CACHE_KEY = 'golden_snapshot_v2';
 
