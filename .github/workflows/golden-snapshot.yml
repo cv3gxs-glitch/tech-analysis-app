@@ -5,7 +5,7 @@
 name: golden-snapshot
 on:
   schedule:
-        - cron: "*/30 * * * *"  # every 30 minutes
+        - cron: "*/20 * * * *"  # every 20 minutes
 
   workflow_dispatch:
 permissions:
