@@ -26,6 +26,7 @@ export interface TechAnalysisConfig {
   syncMark: string;
   marginUnit: 'lots' | 'amount';
   keysMigrated: string;
+  barsDefault60: string;
   finmindToken: string;
 }
 
@@ -35,7 +36,7 @@ export const DEFAULT_CONFIG: TechAnalysisConfig = {
   groqKey: '',
   cohereKey: '',
   nvidiaKey: '',
-  visibleBars: 120,
+  visibleBars: 60,
   trendGear: 0,
   showTrend: true,
   showFib: true,
@@ -55,6 +56,7 @@ export const DEFAULT_CONFIG: TechAnalysisConfig = {
   syncMark: '',
   marginUnit: 'lots',
   keysMigrated: '1',
+  barsDefault60: '1',
   finmindToken: '',
 };
 
@@ -66,7 +68,13 @@ function load(): TechAnalysisConfig {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return { ...DEFAULT_CONFIG };
     const parsed = JSON.parse(raw);
-    return { ...DEFAULT_CONFIG, ...(parsed && typeof parsed === 'object' ? parsed : {}) };
+    const merged = { ...DEFAULT_CONFIG, ...(parsed && typeof parsed === 'object' ? parsed : {}) };
+    // 舊預設 120 一次性遷移到新預設 60；之後使用者手動改回 120 會保留（barsDefault60 已標記）
+    if (parsed && typeof parsed === 'object' && parsed.barsDefault60 !== '1' && Number(parsed.visibleBars) === 120) {
+      merged.visibleBars = 60;
+    }
+    merged.barsDefault60 = '1';
+    return merged;
   } catch {
     return { ...DEFAULT_CONFIG };
   }

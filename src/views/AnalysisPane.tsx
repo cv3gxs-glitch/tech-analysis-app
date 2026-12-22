@@ -114,7 +114,7 @@ export function AnalysisPane({ stock, config, onPickStock }: Props) {
   });
   const reloadedRef = useRef('');
 
-  const visibleBars = Math.max(40, Math.min(300, Number(config?.visibleBars) || 120));
+  const visibleBars = Math.max(40, Math.min(300, Number(config?.visibleBars) || 60));
   const periodLabel = PERIOD_LABEL[period];
   const cyclePeriod = () => setPeriod(current => (current === 'day' ? 'week' : current === 'week' ? 'month' : 'day'));
 

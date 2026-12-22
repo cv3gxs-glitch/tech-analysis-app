@@ -37,7 +37,7 @@ export function SettingsDialog({ open, onOpenChange, config, isGuest, onSaved }:
       groqKey: config?.groqKey || '',
       cohereKey: config?.cohereKey || '',
       nvidiaKey: config?.nvidiaKey || '',
-      visibleBars: Number(config?.visibleBars) || 120,
+      visibleBars: Number(config?.visibleBars) || 60,
       marginUnit: config?.marginUnit === 'amount' ? 'amount' : 'lots',
       finmindToken: config?.finmindToken || '',
     });
@@ -48,7 +48,7 @@ export function SettingsDialog({ open, onOpenChange, config, isGuest, onSaved }:
   const save = async () => {
     setSaving(true);
     try {
-      const bars = Math.max(40, Math.min(300, Math.round(Number(form.visibleBars) || 120)));
+      const bars = Math.max(40, Math.min(300, Math.round(Number(form.visibleBars) || 60)));
       await updateTechAnalysisConfig({
         aiSource: form.aiSource,
         agnesKey: String(form.agnesKey || '').trim(),
@@ -122,8 +122,8 @@ export function SettingsDialog({ open, onOpenChange, config, isGuest, onSaved }:
 
           <label className="block space-y-1">
             <span className="text-sm font-medium">圖上顯示幾根 K</span>
-            <Input type="number" min={40} max={300} value={form.visibleBars ?? 120} onChange={event => set('visibleBars', event.target.value)} />
-            <span className="block text-xs text-[var(--muted-foreground)]">40～300，預設 120，只決定圖表一開始顯示幾根 K。統計通道、趨勢線、支撐壓力會依畫面上目前看得到的範圍即時重算，不受這裡限制；圖上的開關會記住，關掉哪一條下次打開還是關的。</span>
+            <Input type="number" min={40} max={300} value={form.visibleBars ?? 60} onChange={event => set('visibleBars', event.target.value)} />
+            <span className="block text-xs text-[var(--muted-foreground)]">40～300，預設 60，只決定圖表一開始顯示幾根 K。統計通道、趨勢線、支撐壓力會依畫面上目前看得到的範圍即時重算，不受這裡限制；圖上的開關會記住，關掉哪一條下次打開還是關的。</span>
           </label>
 
           <label className="block space-y-1">
