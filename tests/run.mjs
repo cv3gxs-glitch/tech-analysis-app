@@ -131,7 +131,9 @@ assert.ok(analysisPane.includes('tech-analysis:ma-legend-order'), 'MA legend ord
 const indicatorTable = readFileSync(new URL('../src/components/IndicatorTable.tsx', import.meta.url), 'utf8');
 assert.ok(!indicatorTable.includes('min-w-[620px]'), 'indicator rows must not use 620px horizontal table on mobile');
 assert.ok(indicatorTable.includes('{row.state}') && indicatorTable.includes('{row.direction}') && indicatorTable.includes('{row.stat}'), 'state/direction/stat explanation text all rendered');
-assert.ok((indicatorTable.match(/break-words/g) || []).length >= 3, 'explanation text wraps instead of truncating');
+assert.ok(indicatorTable.includes('truncate') && indicatorTable.includes('break-words'), 'collapsed one-line truncate, expanded full wrap (screenshot format)');
+const techView = readFileSync(new URL('../src/views/TechAnalysisView.tsx', import.meta.url), 'utf8');
+assert.ok(techView.includes('當沖操盤') && !techView.includes('盤中四線'), 'intraday tab renamed to 當沖操盤');
 const stockChart = readFileSync(new URL('../src/components/StockChart.tsx', import.meta.url), 'utf8');
 assert.ok(stockChart.includes('tech-analysis:chart-layer-order'), 'chart layer legend order persisted');
 assert.ok(stockChart.includes('useLongPressDrag'), 'chart legend long-press drag wired');

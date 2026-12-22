@@ -97,7 +97,7 @@ const barTime = (bar: Bar): Time => (bar.ts ?? 0) as Time;
 
 const fullOrDash = (value: number | null | undefined, market: string): string => fmtTickPrice(market, value);
 
-/** 盤中四線圖：K 棒＋均價線、快線、慢線、量價線，訊號標在發生的那一根上。 */
+/** 當沖操盤圖：K 棒＋均價線、快線、慢線、量價線，訊號標在發生的那一根上。 */
 export function FourLineChart({
   bars,
   lines,

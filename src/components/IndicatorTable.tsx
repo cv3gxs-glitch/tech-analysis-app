@@ -14,8 +14,8 @@ interface Props {
 
 /**
  * 技術指標判讀。分成兩區：畫在圖上的排上面、沒畫的收在下面，一眼就知道這張圖在講什麼。
- * 手機直式排版：名稱＋數值一行，狀態與方向解析全文換行顯示、不橫向捲動、不截斷；
- * 點列展開歷史勝率那段完整解析。右邊的眼睛才是開關，兩個動作分開放。
+ * 格式照使用者截圖：收合時一列一行「名稱 · 數值，狀態…」截斷，點列展開後
+ * 同一段全文換行（狀態＋方向＋歷史解析）。右邊的眼睛才是開關，兩個動作分開放。
  */
 export function IndicatorTable({ rows, active, colors, onToggle, upIsRed = true }: Props) {
   const down = useRef<{ x: number; y: number } | null>(null);
@@ -69,7 +69,6 @@ export function IndicatorTable({ rows, active, colors, onToggle, upIsRed = true 
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-[var(--border)] px-[5px] py-[5px]">
         <span className="text-xs font-semibold text-[var(--foreground)]">指標判讀</span>
         <span className="text-[10px] font-medium text-[var(--muted-foreground)]">已開啟 {onRows.length}</span>
-        <span className="text-[10px] text-[var(--muted-foreground)]">點列展開歷史解析・眼睛＝開關</span>
         {onRows.length > 0 && (
           <button
             type="button"
@@ -81,8 +80,7 @@ export function IndicatorTable({ rows, active, colors, onToggle, upIsRed = true 
         )}
       </div>
 
-      {/* 判讀列：手機寬度直式排，解析文案全文換行。舊版 620px 橫向表格把狀態／方向／歷史
-          擠到畫面外，截圖上只剩被眼睛欄切掉的半句，看起來像解析文案消失。 */}
+      {/* 判讀列照截圖：收合一行截斷，展開同段全文換行；眼睛固定右邊。 */}
       <div className="divide-y divide-[var(--border)]/60">
         {onRows.map(row => {
           const open = expanded.has(row.key);
@@ -98,32 +96,30 @@ export function IndicatorTable({ rows, active, colors, onToggle, upIsRed = true 
               role="button"
               tabIndex={0}
               aria-expanded={open}
-              className="cursor-pointer select-none px-[8px] py-[7px] text-[12px] leading-5 transition-colors hover:bg-[var(--accent)]/50"
+              className="flex cursor-pointer select-none items-start gap-2 px-[8px] py-[7px] text-[12px] leading-5 transition-colors hover:bg-[var(--accent)]/50"
               {...pointerHandlers(() => pressRow(row.key, true))}
               onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pressRow(row.key, true); } }}
             >
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="h-3.5 w-0.5 shrink-0 rounded-full" style={{ background: color }} />
-                <span className="shrink-0 font-semibold text-[var(--foreground)]">{row.name}</span>
-                <span className={`min-w-0 flex-1 break-words font-mono tabular-nums ${toneClass}`}>{row.value}</span>
-                <span className="shrink-0 text-[10px] text-[var(--muted-foreground)]">{open ? '收起' : '歷史解析'}</span>
-                <button
-                  type="button"
-                  aria-label="關掉這條指標"
-                  title="關掉：圖上不再畫這條"
-                  onPointerDown={event => event.stopPropagation()}
-                  onPointerUp={event => event.stopPropagation()}
-                  onClick={event => { event.stopPropagation(); pressSwitch(row.key); }}
-                  className="-my-1 shrink-0 rounded p-1.5 text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-                >
-                  {renderIcon('eye', { className: 'size-4', 'aria-hidden': true })}
-                </button>
-              </div>
-              <p className="mt-0.5 break-words pl-[10px] text-[var(--foreground)]">{row.state}</p>
-              {row.direction && row.direction !== '—' && (
-                <p className="break-words pl-[10px] text-[var(--muted-foreground)]">{row.direction}</p>
-              )}
-              {open && <p className="mt-1 break-words pl-[10px] text-[var(--muted-foreground)]">{row.stat}</p>}
+              <span className="mt-1 h-3.5 w-0.5 shrink-0 rounded-full" style={{ background: color }} />
+              <p className={open ? 'min-w-0 flex-1 break-words' : 'min-w-0 flex-1 truncate'}>
+                <span className="font-semibold text-[var(--foreground)]">{row.name}</span>
+                <span className="text-[var(--muted-foreground)]"> · </span>
+                <span className={`font-mono tabular-nums ${toneClass}`}>{row.value}</span>
+                <span>，{row.state}</span>
+                {open && row.direction && row.direction !== '—' && <span>；{row.direction}</span>}
+                {open && row.stat && <span className="break-words text-[var(--muted-foreground)]"> {row.stat}</span>}
+              </p>
+              <button
+                type="button"
+                aria-label="關掉這條指標"
+                title="關掉：圖上不再畫這條"
+                onPointerDown={event => event.stopPropagation()}
+                onPointerUp={event => event.stopPropagation()}
+                onClick={event => { event.stopPropagation(); pressSwitch(row.key); }}
+                className="-my-1 shrink-0 rounded p-1.5 text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+              >
+                {renderIcon('eye', { className: 'size-4', 'aria-hidden': true })}
+              </button>
             </div>
           );
         })}

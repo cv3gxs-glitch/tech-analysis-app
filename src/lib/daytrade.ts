@@ -1,5 +1,5 @@
 /**
- * 當沖條件檢核：把盤中四線、即時報價的價量與內外盤整理成「條件過了幾項、還缺哪一項」，
+ * 當沖條件檢核：把當沖操盤、即時報價的價量與內外盤整理成「條件過了幾項、還缺哪一項」，
  * 全過才給建議進場區間、停損、目標；另外放開盤冷靜期、當沖部位損益與移動停利。
  * 這裡是純函式，畫面只負責把資料餵進來。
  */
@@ -66,7 +66,7 @@ export function parseDayTradeThresholds(raw: unknown): DayTradeThresholds {
   }
 }
 
-/** 即時報價需要的最小欄位（盤中四線的 QuoteView 直接符合）。 */
+/** 即時報價需要的最小欄位（當沖操盤的 QuoteView 直接符合）。 */
 export interface DayTradeQuote {
   price: number | null;
   open?: number | null;

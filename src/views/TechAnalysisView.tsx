@@ -168,7 +168,7 @@ export function TechAnalysisHome() {
           titlePrefix={(
             <TabsList variant="default" aria-label="頁面">
               <TabsTrigger value="tech" className="text-[var(--foreground)]">技術分析</TabsTrigger>
-              <TabsTrigger value="intraday" className="text-[var(--foreground)]">盤中四線</TabsTrigger>
+              <TabsTrigger value="intraday" className="text-[var(--foreground)]">當沖操盤</TabsTrigger>
             </TabsList>
           )}
           hideMarkupButton
