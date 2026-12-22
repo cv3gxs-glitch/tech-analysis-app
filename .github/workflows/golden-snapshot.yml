@@ -5,8 +5,7 @@
 name: golden-snapshot
 on:
   schedule:
-        - cron: "*/20 * * * *"  # every 20 minutes
-
+    - cron: "7,27,47 * * * *"  # 每 20 分鐘（避開 build 的 0,20,40）
   workflow_dispatch:
 permissions:
   contents: write
@@ -29,27 +28,31 @@ jobs:
           restore-keys: golden-fin-
       - name: 產出快照
         env:
-          GOLDEN_FIN_LIMIT: "150"
+          GOLDEN_FIN_LIMIT: "220"
+          GOLDEN_FIN_TIME: "720"
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
         run: python3 pipeline/golden_snapshot.py
       - name: 發布快照（回 repo docs，不需 PUBLISH_TOKEN）
+        if: always()
         run: |
-          git config user.name "golden-pipeline"
+          set -e
+          for f in golden_tiers.json golden_fund.json; do
+            if [ -f "public/$f" ]; then
+              # 目標＝本 repo 的 docs/（Pages 出自 docs）。
+              mkdir -p docs
+              cp "public/$f" "docs/$f"
+            fi
+          done
+          git config user.name "golden-bot"
           git config user.email "actions@github.com"
-          git add docs/data/snapshot.json pipeline/state || true
-          git diff --cached --quiet || git commit -m "黃金浪潮快照更新"
-          git push
-      - name: 同步到 ai-company-releases（選用，失敗不擋）
-        continue-on-error: true
-        env:
-          PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
-        run: |
-          [ -n "$PUBLISH_TOKEN" ] || exit 0
-          git clone --depth 1 "https://x-access-token:${PUBLISH_TOKEN}@github.com/cv3gxs-glitch/ai-company-releases.git" /tmp/releases
-          cp docs/data/snapshot.json /tmp/releases/golden-snapshot.json
-          cd /tmp/releases
-          git config user.name "golden-pipeline"
-          git config user.email "actions@github.com"
-          git add golden-snapshot.json
-          git diff --cached --quiet || git commit -m "黃金浪潮快照更新"
-          git push
+          git add docs/golden_tiers.json docs/golden_fund.json || true
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -m "golden: snapshot update"
+          # 帶 rebase 重試，避免與 build 流水線同時 push 衝突
+          for i in 1 2 3 4 5; do
+            if git push origin HEAD:main; then echo pushed; exit 0; fi
+            echo "push 失敗，rebase 重試 $i"
+            git pull --rebase origin main || true
+            sleep 5
+          done
+          exit 1
