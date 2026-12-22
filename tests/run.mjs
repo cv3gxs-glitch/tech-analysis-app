@@ -124,14 +124,14 @@ assert.deepEqual(reorderKeys(['ma5', 'ma20', 'ma60'], 'ma60', 0), ['ma60', 'ma5'
 assert.deepEqual(reorderKeys(['ma5', 'ma20', 'ma60'], 'ma5', 99), ['ma20', 'ma60', 'ma5'], 'drag clamped to end');
 assert.deepEqual(reorderKeys(['ma5'], 'nope', 0), ['ma5'], 'unknown key is a no-op');
 
-// --- UI 結構守門：決策卡置頂、判讀表首欄 sticky ≤80px、圖例長按拖曳存 localStorage ---
+// --- UI 結構守門：決策卡置頂、指標解析手機直式全文顯示、圖例長按拖曳存 localStorage ---
 const analysisPane = readFileSync(new URL('../src/views/AnalysisPane.tsx', import.meta.url), 'utf8');
 assert.ok(analysisPane.indexOf('<DecisionCard') < analysisPane.indexOf('<StockChart'), 'decision card above chart');
 assert.ok(analysisPane.includes('tech-analysis:ma-legend-order'), 'MA legend order persisted');
 const indicatorTable = readFileSync(new URL('../src/components/IndicatorTable.tsx', import.meta.url), 'utf8');
-assert.ok(indicatorTable.includes('sticky left-0') && indicatorTable.includes('w-[76px]'), 'sticky first column <=80px');
-assert.ok(indicatorTable.includes('overflow-x-auto'), 'indicator table scrolls horizontally');
-assert.ok(indicatorTable.includes('rgba(0,0,0,0.85)'), 'dark-mode shadow on sticky column');
+assert.ok(!indicatorTable.includes('min-w-[620px]'), 'indicator rows must not use 620px horizontal table on mobile');
+assert.ok(indicatorTable.includes('{row.state}') && indicatorTable.includes('{row.direction}') && indicatorTable.includes('{row.stat}'), 'state/direction/stat explanation text all rendered');
+assert.ok((indicatorTable.match(/break-words/g) || []).length >= 3, 'explanation text wraps instead of truncating');
 const stockChart = readFileSync(new URL('../src/components/StockChart.tsx', import.meta.url), 'utf8');
 assert.ok(stockChart.includes('tech-analysis:chart-layer-order'), 'chart layer legend order persisted');
 assert.ok(stockChart.includes('useLongPressDrag'), 'chart legend long-press drag wired');
