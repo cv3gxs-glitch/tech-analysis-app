@@ -176,3 +176,20 @@ assert.equal(changelog.length, 1, 'changelog only latest version');
 assert.ok(changelog[0].notes.length <= 5 && changelog[0].notes.every((n) => n.length <= 60));
 assert.ok(about.includes('.slice(0, 1)'), 'About shows latest changelog only');
 assert.ok(about.split('\n').every((l) => l.trim().length <= 160), 'About no article-length lines');
+
+// --- 黃金選股：組合全部/任一/關閉 ---
+import { evalGoldenCombo, DEFAULT_GOLDEN_COMBO } from '../src/lib/golden.ts';
+const gp = { gm:true, opg:false, pb:false, nm:false, pe:false, epsmin:true, vol:true, tangle:true, inst:true, cap:true, epsavg:true, roe:false, revhigh:true, core:false };
+assert.equal(evalGoldenCombo(DEFAULT_GOLDEN_COMBO, gp), true, 'default groups any + singles all');
+assert.equal(evalGoldenCombo(DEFAULT_GOLDEN_COMBO, { ...gp, gm:false }), false, 'cheap group none fails');
+assert.equal(evalGoldenCombo({ ...DEFAULT_GOLDEN_COMBO, disabled:['gm','opg','pb','nm','pe'] }, { ...gp, gm:false }), true, 'closed group ignored');
+assert.equal(evalGoldenCombo({ overall:'any', disabled:[], nodes:[{kind:'cond',id:'gm'},{kind:'cond',id:'vol'}] }, { gm:false, vol:true }), true, 'overall any');
+assert.equal(evalGoldenCombo({ overall:'all', disabled:[], nodes:[{kind:'group',id:'x',mode:'all',ids:['gm','vol']}] }, { gm:true, vol:false }), false, 'group all');
+const goldenPane = readFileSync(new URL('../src/views/GoldenPane.tsx', import.meta.url), 'utf8');
+assert.ok(goldenPane.includes('px-[5px]') && goldenPane.includes('space-y-[5px]'), 'golden cards 5px margin');
+assert.ok(goldenPane.includes('變成任一成立') && goldenPane.includes('拆開') && goldenPane.includes('關閉整組'), 'combo editor controls');
+const techViewGolden = readFileSync(new URL('../src/views/TechAnalysisView.tsx', import.meta.url), 'utf8');
+assert.ok(techViewGolden.indexOf('當沖操盤') < techViewGolden.indexOf('黃金選股'), 'golden tab right of day-trade');
+const goldenSnap = readFileSync(new URL('../src/data/goldenSnapshot.ts', import.meta.url), 'utf8');
+assert.ok(goldenSnap.includes('FinMind') && goldenSnap.includes("'download'") && goldenSnap.includes("'parse'"), 'segmented background update, FinMind shared');
+console.log('golden tests ok');

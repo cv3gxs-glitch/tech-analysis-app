@@ -5,6 +5,7 @@ import { AnalysisPane } from './AnalysisPane';
 import { SettingsDialog } from '../components/SettingsDialog';
 import { AboutDialog } from '../components/AboutDialog';
 import { IntradayFourPane } from './IntradayFourPane';
+import { GoldenPane } from './GoldenPane';
 import { updateTechAnalysisConfig, useTechAnalysisConfig } from '../stores/techAnalysisConfigStore';
 import { PICKABLE_MARKETS, marketLabel } from '../lib/markets';
 
@@ -30,7 +31,7 @@ export function TechAnalysisHome() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
-  const [tab, setTab] = useState<'tech' | 'intraday'>('tech');
+  const [tab, setTab] = useState<'tech' | 'intraday' | 'golden'>('tech');
   const [intradayAddOpen, setIntradayAddOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [searching, setSearching] = useState(false);
@@ -162,13 +163,14 @@ export function TechAnalysisHome() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <Tabs value={tab} onValueChange={value => setTab(value as 'tech' | 'intraday')} className="flex min-h-0 min-w-0 flex-1 flex-col gap-0">
+      <Tabs value={tab} onValueChange={value => setTab(value as 'tech' | 'intraday' | 'golden')} className="flex min-h-0 min-w-0 flex-1 flex-col gap-0">
         <PluginTopbar
           title=""
           titlePrefix={(
             <TabsList variant="default" aria-label="頁面">
               <TabsTrigger value="tech" className="text-[var(--foreground)]">技術分析</TabsTrigger>
               <TabsTrigger value="intraday" className="text-[var(--foreground)]">當沖操盤</TabsTrigger>
+              <TabsTrigger value="golden" className="text-[var(--foreground)]">黃金選股</TabsTrigger>
             </TabsList>
           )}
           hideMarkupButton
@@ -177,7 +179,7 @@ export function TechAnalysisHome() {
             { icon: 'settings' as const, onClick: () => setSettingsOpen(true), title: '設定' },
             {
               icon: 'plus' as const,
-              onClick: () => { if (tab === 'tech') openPicker(true); else setIntradayAddOpen(true); },
+              onClick: () => { if (tab === 'intraday') setIntradayAddOpen(true); else openPicker(true); },
               title: tab === 'tech' ? '輸入股號或股票名稱' : '加入盯盤股',
             },
             { icon: 'info' as const, onClick: () => setAboutOpen(true), title: '關於', priority: 'menu' as const },
@@ -200,6 +202,9 @@ export function TechAnalysisHome() {
         </TabsContent>
         <TabsContent value="intraday" className="min-h-0 min-w-0 flex-1 overflow-hidden">
           <IntradayFourPane config={config} addOpen={intradayAddOpen} onAddOpenChange={setIntradayAddOpen} />
+        </TabsContent>
+        <TabsContent value="golden" className="min-h-0 min-w-0 flex-1 overflow-hidden">
+          <GoldenPane onPickStock={stock => { setSelected(stock); setTab('tech'); }} />
         </TabsContent>
       </Tabs>
 
