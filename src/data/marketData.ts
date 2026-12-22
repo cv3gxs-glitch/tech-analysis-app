@@ -1,4 +1,5 @@
 import { cached } from './cache';
+import { getJson } from './http';
 import { finmindDailyBars, finmindStockList, type StockEntry } from './finmind';
 import { yahooDailyBars, yahooIntradayBars, yahooQuote, yahooSearchUS, type RawQuote } from './yahoo';
 import { fetchTwseMarketSnapshot, fetchTwseQuote, fetchTwseQuotes } from './twse';
@@ -150,12 +151,41 @@ interface RankingOptions {
   limit?: number;
 }
 
+
+/** MIS 即時介面無回應時的備援排行：交易所 OpenAPI 最近交易日全市場收盤資料 */
+async function openApiSnapshot(market: string): Promise<any[]> {
+  const num = (v: unknown) => { const n = Number(String(v ?? '').replace(/[+,]/g, '')); return Number.isFinite(n) ? n : null; };
+  try {
+    if (market === 'TWSE') {
+      const rows = await getJson<any[]>('https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL', {}, 20000);
+      return rows.map(r => {
+        const close = num(r.ClosingPrice); const change = num(r.Change);
+        const prev = close !== null && change !== null ? close - change : null;
+        return { market, symbol: String(r.Code), name: String(r.Name || r.Code), price: close,
+          changePercent: prev && prev > 0 && change !== null ? (change / prev) * 100 : null,
+          totalVolume: (num(r.TradeVolume) ?? 0) / 1000 };
+      });
+    }
+    const rows = await getJson<any[]>('https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes', {}, 20000);
+    return rows.map(r => {
+      const close = num(r.Close); const change = num(r.Change);
+      const prev = close !== null && change !== null ? close - change : null;
+      return { market, symbol: String(r.SecuritiesCompanyCode), name: String(r.CompanyName || r.SecuritiesCompanyCode), price: close,
+        changePercent: prev && prev > 0 && change !== null ? (change / prev) * 100 : null,
+        totalVolume: (num(r.TradingShares) ?? 0) / 1000 };
+    });
+  } catch { return []; }
+}
+
 async function rankings(market: string, options: RankingOptions): Promise<{ rows: any[] }> {
   if (market !== 'TWSE' && market !== 'TPEX') return { rows: [] };
   const limit = Math.max(1, options.limit ?? 50);
   const list = await twStockList();
   const symbolsOfMarket = list.filter(item => item.market === market).map(item => item.symbol);
-  const snapshot = await cached(`ta_tw_rank_v1:${market}`, 45_000, () => fetchTwseMarketSnapshot(market, symbolsOfMarket));
+  let snapshot: any[] = await cached(`ta_tw_rank_v1:${market}`, 45_000, () => fetchTwseMarketSnapshot(market, symbolsOfMarket));
+  if (!snapshot.some(q => q.price !== null && q.price > 0 && (q.totalVolume ?? 0) > 0)) {
+    snapshot = await cached(`ta_tw_rank_fallback_v1:${market}`, 5 * 60_000, () => openApiSnapshot(market));
+  }
   const rows = snapshot
     .filter(quote => quote.price !== null && quote.price > 0 && (quote.totalVolume ?? 0) > 0)
     .map(quote => ({

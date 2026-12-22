@@ -100,7 +100,7 @@ export function DayTradeScanPane({ colors, thresholds, existingKeys, onAdd }: Pr
         }
       }
       if (!pool.size) {
-        if (genRef.current === gen) { setRows([]); setUpdatedAt(Date.now()); }
+        if (genRef.current === gen) { setRows([]); setUpdatedAt(Date.now()); setError('排行來源暫時抓不到資料（證交所即時介面無回應），稍後會自動重掃'); }
         return;
       }
 

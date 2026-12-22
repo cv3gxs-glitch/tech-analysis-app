@@ -4,6 +4,11 @@ import type { RawQuote } from './yahoo';
 /** 證交所與櫃買中心的即時報價介面（MIS）：上市 tse_、上櫃 otc_，一次可查多檔。 */
 const MIS = 'https://mis.twse.com.tw/stock/api/getStockInfo.jsp';
 const BATCH_SIZE = 80;
+// MIS 會擋沒有瀏覽器標頭的請求（回空內容），帶上 UA 與 Referer 才拿得到
+const MIS_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36',
+  Referer: 'https://mis.twse.com.tw/stock/index.jsp',
+};
 
 const prefixOf = (market: string): string | null => (market === 'TWSE' ? 'tse' : market === 'TPEX' ? 'otc' : null);
 
@@ -48,7 +53,11 @@ async function fetchMisBatch(market: string, symbols: string[]): Promise<RawQuot
   if (!prefix || !symbols.length) return [];
   const exCh = symbols.map(symbol => `${prefix}_${symbol}.tw`).join('|');
   const url = `${MIS}?ex_ch=${encodeURIComponent(exCh)}&json=1&delay=0`;
-  const data = await getJson<any>(url, {}, 15000).catch(() => null);
+  let data = await getJson<any>(url, MIS_HEADERS, 15000).catch(() => null);
+  if (!Array.isArray(data?.msgArray) || !data.msgArray.length) {
+    await new Promise(r => setTimeout(r, 600));
+    data = await getJson<any>(url, MIS_HEADERS, 15000).catch(() => data);
+  }
   const list = Array.isArray(data?.msgArray) ? data.msgArray : [];
   const out: RawQuote[] = [];
   for (const item of list) {
@@ -87,7 +96,7 @@ export async function fetchTwseQuotes(stocks: Array<{ market: string; symbol: st
       tasks.push(() => fetchMisBatch(market, chunk));
     }
   }
-  const lists = await runWithConcurrency(tasks, 4);
+  const lists = await runWithConcurrency(tasks, 2);
   const out: Record<string, RawQuote> = {};
   for (const list of lists) {
     for (const quote of list) out[`${quote.market}:${quote.symbol}`.toUpperCase()] = { ...quote, receivedAt: new Date().toISOString() };
@@ -109,6 +118,6 @@ export async function fetchTwseMarketSnapshot(market: string, symbols: string[])
     const chunk = unique.slice(i, i + BATCH_SIZE);
     tasks.push(() => fetchMisBatch(market, chunk));
   }
-  const lists = await runWithConcurrency(tasks, 4);
+  const lists = await runWithConcurrency(tasks, 2);
   return lists.flat();
 }

@@ -6,6 +6,7 @@ interface Entry {
 }
 
 const mem = new Map<string, Entry>();
+const inflight = new Map<string, Promise<unknown>>();
 
 export async function cached<T>(
   key: string,
@@ -32,17 +33,25 @@ export async function cached<T>(
     }
   }
 
-  const value = await loader();
-  const entry: Entry = { at: now, value };
-  mem.set(key, entry);
-  if (options?.persist && typeof localStorage !== 'undefined') {
-    try {
-      localStorage.setItem(key, JSON.stringify(entry));
-    } catch {
-      // 超過配額就不存本機，記憶體裡仍有
+  const pending = inflight.get(key);
+  if (pending) return pending as Promise<T>;
+  const promise = (async () => {
+    const value = await loader();
+    // 空結果不快取：來源暫時失敗時下次要能重抓，不要把空的鎖住一整個 TTL
+    if (Array.isArray(value) && value.length === 0) return value;
+    const entry: Entry = { at: Date.now(), value };
+    mem.set(key, entry);
+    if (options?.persist && typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem(key, JSON.stringify(entry));
+      } catch {
+        // 超過配額就不存本機，記憶體裡仍有
+      }
     }
-  }
-  return value;
+    return value;
+  })();
+  inflight.set(key, promise);
+  try { return await promise; } finally { inflight.delete(key); }
 }
 
 export function clearMemoryCache(prefix?: string): void {
