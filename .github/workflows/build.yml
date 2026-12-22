@@ -56,11 +56,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          echo "搜尋 APK 中..."
-          find . -name "*.apk" -not -path "*/build/intermediates/*" | grep "release" || true
-          APK=$(find . -name "*release-unsigned.apk" -o -name "*release.apk" | grep "apk" | head -1)
-          [ -n "$APK" ] || { echo "::error::找不到 release APK，請檢查目錄結構"; exit 1; }
-          echo "找到 APK: $APK"
+          APK=$(find . -path "*/build/outputs/apk/release/*.apk" -type f | sort | head -1)
+          [ -n "$APK" ] || { echo "::error::找不到 release APK"; exit 1; }
           VERSION=""
           if [ -f package.json ]; then VERSION=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' package.json | head -1); fi
           if [ -z "$VERSION" ]; then VERSION=$(grep -h -oE 'versionName[[:space:]="]+[0-9]+\.[0-9]+\.[0-9]+' android/app/build.gradle build.gradle android/app/build.gradle.kts build.gradle.kts 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true); fi
