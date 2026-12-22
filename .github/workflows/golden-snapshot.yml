@@ -18,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -27,19 +29,23 @@ jobs:
           path: ~/.cache/finmind
           key: finmind-token-v1
           restore-keys: finmind-token-
+      - name: Verify publish token is configured
+        env:
+          PUBLISH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: test -n "$PUBLISH_TOKEN" || { echo "::error::DATA_REPO_TOKEN secret is not configured"; exit 1; }
       - name: Generate snapshot
         env:
           GOLDEN: "1"
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
-        run: python pipeline/golden_snapshot.py
+        run: python pipeline/golden_snapshot.py --check
       - name: Publish to data repo
         env:
-          PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+          PUBLISH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
         run: |
           git clone --depth 1 "https://x-access-token:${PUBLISH_TOKEN}@github.com/cv3gxs-glitch/tech-analysis-data.git" /tmp/data
-          cp pipeline/out/snapshot.json /tmp/data/snapshot.json
+          cp pipeline/snapshot.json /tmp/data/snapshot.json
           cd /tmp/data
-          git config user.name "golden-snapshot"
+          git config user.name "golden-snapshot[bot]"
           git config user.email "actions@github.com"
           git add snapshot.json
           git diff --cached --quiet || git commit -m "snapshot $(date -u +%FT%TZ)"
