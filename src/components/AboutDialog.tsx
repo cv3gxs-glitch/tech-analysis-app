@@ -3,26 +3,16 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@cubelv/sdk';
 import { checkForUpdate, type UpdateInfo } from '../lib/updateCheck';
 
 import pkg from '../../package.json';
+import changelog from '../changelog.json';
 
 export const PLUGIN_VERSION: string = pkg.version;
 export const PLUGIN_AUTHOR = '平凡人';
 
-/** 只有這一版的更新；上一版的內容發布時併進下面的特色重點。 */
-const LATEST_UPDATE: string[] = [
-  '1.0.03：趨勢濾網——強勢多頭排列（收盤>MA5>MA20>MA60）下 KD 超買的空方訊號降為中性（不反手看多），歷史統計同條件；量價背離觀察（創 20 日高量縮、連兩日創高量遞減）附回測、只提醒不下結論；今日決策卡移到最上面，指標判讀改橫向捲動表（首欄固定）；圖例標籤長按拖曳排序並記住，常看的線移到左邊／上面。',
-  '1.0.02：作者名統一為平凡人；更新檢查改讀公開更新清單（gist），私有 repo 也能正確檢查新版。',
-  '1.0.1：美股週線／月線改為真合併、台股價格標示未還原權息、加入 App 內更新檢查，簽章金鑰移出 repo 改由 GitHub Secrets 注入。',
-  '獨立的技術分析 App 首版：把 CubeLV「技術分析」插件的 K 線、指標判讀、趨勢線、斐波那契回檔、布林通道、統計通道、支撐壓力、今日決策、三週期狀態表與 AI 綜合判定整套搬過來。',
-  '資料來源改成公開資料：日 K 與融資融券用 FinMind，盤中報價與全市場排行用證交所與櫃買中心的即時報價介面，分鐘 K 與美股走 Yahoo；台股上市、上櫃、興櫃與美股都支援。',
-  '盤中四線的即時報價每 5 秒更新一次（收盤時 30 秒），用交易所報價直接補正在走的那一根分鐘 K。',
-  '自選清單與設定都存在這台裝置；換股時查到的股票可以按「＋自選」加入清單。',
-  'AI 三週期綜合判定改用自己的免費四腦金鑰（Agnes、Groq、Cohere、NVIDIA），到右上角設定填入即可。',
-];
 
 const FEATURES: { title: string; text: string }[] = [
   {
     title: '今日決策：三個閘門一次看完',
-    text: '日線分數 ±15 定方向、BIAS ±8% 與 KD 80／20 管位置（不追高不追空）、60 分鐘 KD 交叉等進場時機；三個都過才亮「條件到齊」，沒過就白話講還差什麼。每個閘門都附這檔自己的歷史統計，方向明確時另給 ATR 停損參考。60 分 K 台股、美股都有，美股一天 7 根、台股 5 根。',
+    text: '決策卡在最上面，細節可收合。日線分數 ±15 定方向、BIAS ±8% 與 KD 80／20 管位置（不追高不追空）、60 分鐘 KD 交叉等進場時機；三個都過才亮「條件到齊」，沒過就白話講還差什麼。每個閘門都附這檔自己的歷史統計，方向明確時另給 ATR 停損參考。60 分 K 台股、美股都有，美股一天 7 根、台股 5 根。',
   },
   {
     title: '先判型態，再照型態畫線',
@@ -30,7 +20,7 @@ const FEATURES: { title: string; text: string }[] = [
   },
   {
     title: '主線＋平行通道，看得出節奏',
-    text: '主線是主角（上升是支撐、下降是壓力），第二條線跟它平行，寬度取主線起點之後轉折的平均距離。主線至少被碰 3 次才算確認，只碰兩次先畫虛線；碰到的點與確認破線那一根會標在圖上。',
+    text: '主線是主角（上升是支撐、下降是壓力，線條細不擋 K 棒），第二條線跟它平行，寬度取主線起點之後轉折的平均距離。主線至少被碰 3 次才算確認，只碰兩次先畫虛線；碰到的點與確認破線那一根會標在圖上。',
   },
   {
     title: '四檔只決定「多快認錯」',
@@ -42,7 +32,7 @@ const FEATURES: { title: string; text: string }[] = [
   },
   {
     title: '開起來就是最新',
-    text: '日、週、月三種週期，盤中與剛收盤時會自動把當天那根接上。依當下時間判斷資料到齊了沒，到齊用快取、跨過收盤時點才自動補，不用按更新。',
+    text: '日、週、月三種週期，預設顯示最近 60 根 K（設定可改 40～300 根），圖例標籤可長按拖曳排序並記住；盤中與剛收盤時會自動把當天那根接上。依當下時間判斷資料到齊了沒，到齊用快取、跨過收盤時點才自動補，不用按更新。',
   },
   {
     title: '常用指標，每個都有這檔自己的歷史統計',
@@ -67,7 +57,11 @@ const FEATURES: { title: string; text: string }[] = [
 
   {
     title: '盤中當沖條件、候選掃描與部位追蹤',
-    text: '盤中四線裡每檔都有當沖條件檢核（站上均價線、四線排列、量價線在均價線上方、外盤比、量能夠、創新高，空方鏡像），條件全過才亮可進場並給進場區間、停損、目標價；開盤 35 分鐘內不發訊號。可填當沖部位盯損益、停損停利與移動停利。切到「全市場候選」每分鐘掃描上市櫃漲幅、跌幅、成交值排行找正在發動的候選，顯示條件過幾項、缺哪一項，按＋加入盯盤清單。純提醒，不下單。',
+    text: '盤中四線裡每檔都有當沖條件檢核（站上均價線、四線排列、量價線在均價線上方、外盤比、量能夠、創新高，空方鏡像），條件全過才亮可進場並給進場區間、停損、目標價；開盤 35 分鐘內不發訊號。可填當沖部位盯損益、停損停利與移動停利。切到「全市場候選」每分鐘掃描上市櫃漲幅、跌幅、成交值排行找正在發動的候選，顯示條件過幾項、缺哪一項，按＋加入盯盤清單；即時報價抓不到會自動改用交易所公開資料備援，真的失敗直接顯示錯誤。純提醒，不下單。',
+  },
+  {
+    title: 'App 內更新與自動更新紀錄',
+    text: '關於頁按「檢查更新」就能在 App 內抓到最新版下載安裝，不用去 GitHub 找；每次編譯發布時，流水線會依這次的程式提交自動寫出「這次更新」了什麼，顯示在關於頁最上面。',
   },
   {
     title: '融資融券',
@@ -146,11 +140,16 @@ export function AboutDialog({ open, onOpenChange }: { open: boolean; onOpenChang
 
           <div className="space-y-2">
             <div className="text-sm font-semibold">這次更新</div>
-            <ul className="space-y-1">
-              {LATEST_UPDATE.map(text => (
-                <li key={text} className="text-xs leading-5 text-[var(--muted-foreground)]">{text}</li>
+            <ul className="space-y-2">
+              {(changelog as { version: string; date: string; notes: string[] }[]).map(entry => (
+                <li key={entry.version} className="text-xs leading-5 text-[var(--muted-foreground)]">
+                  <span className="font-medium text-[var(--foreground)]">v{entry.version}</span>
+                  {entry.date ? <span>（{entry.date}）</span> : null}
+                  {entry.notes.map(note => <div key={note}>・{note}</div>)}
+                </li>
               ))}
             </ul>
+            <p className="text-xs leading-5 text-[var(--muted-foreground)]">更新紀錄由編譯流水線依每次的程式提交自動產生，不用手寫。</p>
           </div>
 
           <div className="space-y-2">

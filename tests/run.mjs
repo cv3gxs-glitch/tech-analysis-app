@@ -150,3 +150,20 @@ assert.ok(daytrade.includes('量價線在均價線上方') && daytrade.includes(
 assert.ok(daytrade.includes('六項是'), 'plain note says six conditions');
 
 console.log('all tests passed');
+
+// Changelog single source: About reads src/changelog.json, pipeline auto-generates entries
+{
+  const changelog = JSON.parse(readFileSync(new URL('../src/changelog.json', import.meta.url), 'utf8'));
+  assert.ok(Array.isArray(changelog) && changelog.length >= 5, 'changelog entries exist');
+  for (const e of changelog) {
+    assert.ok(/^\d+\.\d+\.\d{2}$/.test(e.version), `changelog version format ${e.version}`);
+    assert.ok(Array.isArray(e.notes) && e.notes.length > 0, `changelog notes ${e.version}`);
+  }
+  const versions = changelog.map((e) => e.version);
+  assert.deepEqual(versions, [...versions].sort().reverse(), 'changelog newest first');
+  assert.ok(about.includes("from '../changelog.json'"), 'AboutDialog reads changelog.json');
+  assert.ok(!about.includes('LATEST_UPDATE'), 'no hand-written latest update list');
+  for (const kw of ['自動更新紀錄', '60 根', '量價線在均價線上方']) {
+    assert.ok(about.includes(kw), `plugin description mentions ${kw}`);
+  }
+}
