@@ -43,16 +43,33 @@ jobs:
               cp "public/$f" "docs/$f"
             fi
           done
+          # 同步到 main（docs/golden_*.json）——球球直接讀 main
           git config user.name "golden-bot"
           git config user.email "actions@github.com"
           git add docs/golden_tiers.json docs/golden_fund.json || true
-          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          if git diff --cached --quiet; then echo "no change"; else
+            git commit -m "golden: snapshot update"
+            for i in 1 2 3 4 5; do
+              if git push origin HEAD:main; then echo pushed; break; fi
+              echo "push 失敗，rebase 重試 $i"
+              git pull --rebase origin main || true
+              sleep 5
+            done
+          fi
+          # 同步到 releases 分支（球球 v0.1.8+ 優先讀 releases，不受 build 部署覆蓋）
+          # 用 worktree 避免動到 main 工作區
+          git fetch origin releases 2>/dev/null || true
+          if git rev-parse --verify origin/releases >/dev/null 2>&1; then
+            git worktree add /tmp/rel origin/releases
+          else
+            git worktree add --detach /tmp/rel
+            (cd /tmp/rel && git checkout --orphan releases && git rm -rf . >/dev/null 2>&1 || true)
+          fi
+          cp docs/golden_tiers.json docs/golden_fund.json /tmp/rel/ 2>/dev/null || true
+          cd /tmp/rel
+          git config user.name "golden-bot"
+          git config user.email "actions@github.com"
+          git add golden_tiers.json golden_fund.json || true
+          if git diff --cached --quiet; then echo "releases no change"; exit 0; fi
           git commit -m "golden: snapshot update"
-          # 帶 rebase 重試，避免與 build 流水線同時 push 衝突
-          for i in 1 2 3 4 5; do
-            if git push origin HEAD:main; then echo pushed; exit 0; fi
-            echo "push 失敗，rebase 重試 $i"
-            git pull --rebase origin main || true
-            sleep 5
-          done
-          exit 1
+          git push origin HEAD:releases
