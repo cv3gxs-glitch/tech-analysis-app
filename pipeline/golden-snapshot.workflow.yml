@@ -5,7 +5,7 @@
 name: golden-snapshot
 on:
   schedule:
-    - cron: "*/30 * * * *"   # 每 30 分鐘：盤後快照＋FinMind 財報分段回補
+    - cron: "*/20 * * * *"   # 每 20 分鐘：盤後快照＋FinMind 財報分段回補
   workflow_dispatch:
 permissions:
   contents: write
