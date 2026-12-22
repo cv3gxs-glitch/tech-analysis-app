@@ -194,3 +194,17 @@ const goldenSnap = readFileSync(new URL('../src/data/goldenSnapshot.ts', import.
 assert.ok(!goldenSnap.includes('golden-screener') && goldenSnap.includes('ai-company-releases/main/golden-snapshot.json') && goldenSnap.includes('tech-analysis-app/main/docs/data/snapshot.json'), 'snapshot urls moved into tech-analysis');
 assert.ok(goldenSnap.includes('FinMind') && goldenSnap.includes("'download'") && goldenSnap.includes("'parse'"), 'segmented background update, FinMind shared');
 console.log('golden tests ok');
+
+// 1.0.26 守門：黃金更新鈕拿掉、快照雙來源、決策標籤五色統一
+{
+  const fs=await import('node:fs');
+  const gp=fs.readFileSync('src/views/GoldenPane.tsx','utf8');
+  const gs=fs.readFileSync('src/data/goldenSnapshot.ts','utf8');
+  const gate=fs.readFileSync('src/lib/gate.ts','utf8');
+  const dc=fs.readFileSync('src/components/DecisionCard.tsx','utf8');
+  if(gp.includes('>更新</button>'))throw new Error('golden update button must be removed');
+  if(!gs.includes('allSettled'))throw new Error('snapshot must try both sources');
+  for(const label of ['買進','偏多','觀望','偏空','賣出'])if(!gate.includes(label))throw new Error('missing tag '+label);
+  if(!gp.includes('DecisionTag')||!dc.includes('DecisionTag'))throw new Error('tag must be shared');
+  console.log('decision-tag guard ok');
+}

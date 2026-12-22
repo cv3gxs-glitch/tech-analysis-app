@@ -313,3 +313,18 @@ export function buildDecision(a: PeriodAnalysis, hourly: Bar[] | null, opts: { k
 
   return { dir, headline, badge, gates, stopText, observations };
 }
+
+/** 全 App 統一操作建議標籤：只有五種，顏色固定（台股紅漲綠跌） */
+export type DecisionTagLabel = '買進' | '偏多' | '觀望' | '偏空' | '賣出';
+export function decisionTagOf(d: DecisionGate): DecisionTagLabel {
+  if (d.dir === 'long') return d.badge === '條件到齊' ? '買進' : '偏多';
+  if (d.dir === 'short') return d.badge === '條件到齊' ? '賣出' : '偏空';
+  return '觀望';
+}
+export const DECISION_TAG_CLASS: Record<DecisionTagLabel, string> = {
+  '買進': 'border-red-500 bg-red-500 text-white',
+  '偏多': 'border-orange-400 bg-orange-400/15 text-orange-400',
+  '觀望': 'border-[var(--border)] bg-[var(--muted)] text-[var(--muted-foreground)]',
+  '偏空': 'border-emerald-400 bg-emerald-400/15 text-emerald-400',
+  '賣出': 'border-emerald-700 bg-emerald-700 text-white',
+};

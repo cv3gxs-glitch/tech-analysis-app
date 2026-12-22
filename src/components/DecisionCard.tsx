@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { DecisionGate, GateDir, GateRow } from '../lib/gate';
+import { DecisionTag } from './DecisionTag';
 
 /** 閘門燈號：通過用方向色（做多紅、做空綠），等待用警示色，不判斷用灰色 */
 const dotClass = (gate: GateRow, dir: GateDir): string => {
@@ -14,15 +15,6 @@ const verdictClass = (gate: GateRow, dir: GateDir): string => {
   return 'text-[var(--muted-foreground)]';
 };
 
-const badgeClass = (decision: DecisionGate): string => {
-  if (decision.badge === '條件到齊') {
-    return decision.dir === 'short'
-      ? 'border-[var(--chart-mintGreen)] text-[var(--chart-mintGreen)]'
-      : 'border-[var(--chart-cherryRed)] text-[var(--chart-cherryRed)]';
-  }
-  if (decision.badge === '等位置' || decision.badge === '等時機') return 'border-[var(--warning)] text-[var(--warning)]';
-  return 'border-[var(--border)] text-[var(--muted-foreground)]';
-};
 
 /**
  * 今日決策預設只留標題、狀態標籤與一句結論；三個閘門與停損收在卡片裡，
@@ -51,7 +43,7 @@ export function DecisionCard({ decision }: { decision: DecisionGate }) {
           <p className="text-xs text-[var(--muted-foreground)]">日線定方向、位置管追不追、60 分等時機</p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${badgeClass(decision)}`}>{decision.badge}</span>
+          <DecisionTag decision={decision} />
           <span aria-hidden className="text-[10px] text-[var(--muted-foreground)]">{open ? '▴' : '▾'}</span>
         </div>
       </header>

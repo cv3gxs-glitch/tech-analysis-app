@@ -5,6 +5,10 @@ import {
   type GoldenSettings, type GoldenSnapshot, type GoldenStock,
 } from '../lib/golden';
 import { loadGoldenCache, updateGoldenSnapshot, type GoldenUpdateProgress } from '../data/goldenSnapshot';
+import { DecisionTag } from '../components/DecisionTag';
+import { buildDecision, type DecisionGate } from '../lib/gate';
+import { analyzePeriod } from '../lib/indicators';
+import { loadBars, loadHourlyBars } from '../lib/markets';
 
 const SETTINGS_KEY='golden_screener_settings_v1';
 const COMBO_KEY='golden_combo_v1';
@@ -22,9 +26,27 @@ export function GoldenPane({onPickStock}:{onPickStock:(s:{market:string;symbol:s
  const [settings,setSettings]=useState<GoldenSettings>(()=>load(SETTINGS_KEY,DEFAULT_GOLDEN_SETTINGS));
  const [combo,setCombo]=useState<GoldenCombo>(()=>load(COMBO_KEY,DEFAULT_GOLDEN_COMBO));
  const started=useRef(false);
+ const [tags,setTags]=useState<Record<string,DecisionGate>>({});
+ const tagCache=useRef<Record<string,DecisionGate>>({});
  const refresh=async()=>{setError('');try{const d=await updateGoldenSnapshot(setProgress);setSnapshot(d);}catch(e:any){setError(e?.message||'更新失敗');}};
  useEffect(()=>{if(started.current)return;started.current=true;void refresh();},[]);
  const evaluation=useMemo(()=>snapshot?evaluateGolden(snapshot,settings,combo):null,[snapshot,settings,combo]);
+ // 今日決策標籤：跟技術分析同一套 buildDecision，背景分批算（上限 60 檔、同時 3 檔），不擋清單
+ const passedKeys=evaluation?.passed.slice(0,60).map(r=>`${r.stock.m}:${r.stock.s}`).join(',')??'';
+ useEffect(()=>{
+   if(!evaluation)return;
+   let cancelled=false;
+   const todo=evaluation.passed.slice(0,60).map(r=>r.stock).filter(st=>!tagCache.current[`${st.m}:${st.s}`]);
+   if(!todo.length){setTags({...tagCache.current});return;}
+   let idx=0;
+   const worker=async()=>{while(!cancelled&&idx<todo.length){const st=todo[idx++];
+     try{const [bars,hourly]=await Promise.all([loadBars(st.m,st.s,'day'),loadHourlyBars(st.m,st.s).catch(()=>null)]);
+       if(bars.length>30){tagCache.current[`${st.m}:${st.s}`]=buildDecision(analyzePeriod(bars,[],'day'),hourly,{market:st.m});
+         if(!cancelled)setTags({...tagCache.current});}
+     }catch{/* 單檔失敗不顯示標籤，不擋其他檔 */}}};
+   void Promise.all([worker(),worker(),worker()]);
+   return ()=>{cancelled=true;};
+ },[passedKeys]);
  const patchSettings=(p:Partial<GoldenSettings>)=>setSettings(prev=>{const n={...prev,...p};save(SETTINGS_KEY,n);return n;});
  const patchCombo=(c:GoldenCombo)=>{setCombo(c);save(COMBO_KEY,c);};
  if(view==='edit'&&snapshot&&evaluation)return <GoldenEditor snapshot={snapshot} settings={settings} combo={combo} passed={evaluation.passed.length}
@@ -36,7 +58,7 @@ export function GoldenPane({onPickStock}:{onPickStock:(s:{market:string;symbol:s
      <div className="flex items-center gap-2 px-1 py-1">
        <button className="text-sm text-[var(--primary)]" onClick={()=>setView('list')}>‹ 返回</button>
        <span className="font-mono text-sm text-[var(--muted-foreground)]">{detail.s}</span>
-       <span className="font-semibold truncate">{detail.n}</span>
+       <span className="font-semibold truncate">{detail.n}</span><DecisionTag decision={tags[`${detail.m}:${detail.s}`]} />
        <span className="ml-auto font-mono font-semibold">{fmt(detail.px)} <span className={detail.chg>0?'text-red-400':detail.chg<0?'text-emerald-400':''}>{detail.chg>0?'+':''}{fmt(detail.chg)}</span></span>
      </div>
      <button className="mb-[5px] w-full rounded-lg bg-[var(--primary)] py-1.5 text-sm font-semibold text-black" onClick={()=>onPickStock({market:detail.m,symbol:detail.s,name:detail.n})}>看技術分析</button>
@@ -58,11 +80,10 @@ export function GoldenPane({onPickStock}:{onPickStock:(s:{market:string;symbol:s
        <div className="truncate text-[11px] text-[var(--muted-foreground)]">{snapshot?`資料日 ${snapshot.date}・全市場 ${snapshot.universe.total} 檔・財報 ${snapshot.fin.ready}/${snapshot.fin.total}`:'載入快照中…'}</div>
      </div>
      <button className="ml-auto shrink-0 rounded-full border border-[var(--border)] px-2.5 py-1 text-xs" onClick={()=>setView('edit')} disabled={!snapshot}>編輯組合</button>
-     <button className="shrink-0 rounded-full border border-[var(--border)] px-2.5 py-1 text-xs" onClick={refresh}>更新</button>
    </div>
    {progress&&progress.stage!=='done'&&<div className="mb-[5px] rounded-lg border border-[var(--border)] bg-[var(--card)] px-2 py-1.5 text-xs text-[var(--muted-foreground)]">
      背景更新：{progress.message}<div className="mt-1 h-1 overflow-hidden rounded bg-[var(--muted)]"><div className="h-full bg-amber-400 transition-all" style={{width:progress.stage==='download'?'40%':progress.stage==='parse'?'70%':progress.stage==='save'?'90%':'100%'}}/></div></div>}
-   {error&&<p className="mb-[5px] px-1 text-xs text-red-400">更新失敗，顯示上次資料（{error}）</p>}
+   {error&&snapshot&&<p className="mb-[5px] px-1 text-[11px] text-[var(--muted-foreground)]">資料自動更新中，先顯示上次資料</p>}{error&&!snapshot&&<p className="mb-[5px] px-1 text-xs text-red-400">{error}</p>}
    {snapshot&&snapshot.fin.ready<snapshot.fin.total&&<p className="mb-[5px] rounded-lg border border-[var(--border)] bg-[var(--card)] px-2 py-1 text-[11px] leading-4 text-[var(--muted-foreground)]">FinMind 財報背景回補中（{snapshot.fin.ready}/{snapshot.fin.total}），未齊的股票財務條件先不通過，清單會慢慢增加。</p>}
    {!snapshot&&!error&&<p className="py-16 text-center text-sm text-[var(--muted-foreground)]">正在下載選股資料…</p>}
    {evaluation&&evaluation.passed.length===0&&snapshot&&<p className="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-6 text-center text-sm text-[var(--muted-foreground)]">沒有符合的股票，可到「編輯組合」放寬或關閉條件。</p>}
@@ -73,7 +94,7 @@ export function GoldenPane({onPickStock}:{onPickStock:(s:{market:string;symbol:s
          <div className="flex items-center gap-1.5">
            <span className="shrink-0 rounded bg-[var(--muted)] px-1 text-[10px] text-[var(--muted-foreground)]">{stock.m==='TWSE'?'上市':'上櫃'}</span>
            <span className="font-mono text-xs text-[var(--muted-foreground)]">{stock.s}</span>
-           <span className="truncate text-sm font-semibold">{stock.n}</span>
+           <span className="truncate text-sm font-semibold">{stock.n}</span><DecisionTag decision={tags[`${stock.m}:${stock.s}`]} />
            <span className="ml-auto shrink-0 font-mono text-sm font-semibold">{fmt(stock.px)} <span className={`text-xs ${stock.chg>0?'text-red-400':stock.chg<0?'text-emerald-400':'text-[var(--muted-foreground)]'}`}>{stock.chg>0?'+':''}{fmt(stock.chg)}</span></span>
          </div>
          <div className="mt-0.5 grid grid-cols-3 gap-x-2 text-[11px] leading-4 text-[var(--muted-foreground)]">

@@ -263,3 +263,9 @@ export async function loadBars(market: string, symbol: string, period: Period, t
   const frame = isUS(market) && period !== 'day' ? resampleBars(raw, period as 'week' | 'month') : raw;
   return mergeTodayBar(frame, today ?? null, market, period);
 }
+
+/** 非 hook 版 60 分 K（清單批次判讀用） */
+export async function loadHourlyBars(market: string, symbol: string): Promise<Bar[]> {
+  const response = await marketData.history(market as any, symbol, { interval: '60m', limit: 400 });
+  return (response?.bars ?? []).map(toBar);
+}

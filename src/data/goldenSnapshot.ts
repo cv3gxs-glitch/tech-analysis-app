@@ -30,20 +30,22 @@ export async function updateGoldenSnapshot(
   onProgress: (p: GoldenUpdateProgress) => void,
 ): Promise<GoldenSnapshot> {
   onProgress({ stage: 'download', message: '下載全市場快照中…' });
-  let lastErr: unknown = null;
-  for (const url of SNAPSHOT_URLS) {
-    try {
-      const data = await getJson<GoldenSnapshot>(url, {}, 30000);
-      if (!data || !Array.isArray(data.stocks) || !data.stocks.length) throw new Error('快照沒有股票資料');
-      onProgress({ stage: 'parse', message: `解析 ${data.stocks.length} 檔…` });
-      await yieldUi();
-      onProgress({ stage: 'save', message: '存入本機快取…' });
-      try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch { /* 空間不足只留記憶體 */ }
-      onProgress({ stage: 'done', message: `資料日 ${data.date}，財報 ${data.fin.ready}/${data.fin.total} 檔` });
-      return data;
-    } catch (e) { lastErr = e; }
+  // 兩個來源都抓、取資料日最新的一份：任一來源 404（例如發布處還沒產生）不算失敗，
+  // 也不把 HTTP 404 丟給使用者看；兩邊都失敗才報錯。
+  const bust = `?t=${Date.now()}`;
+  const results = await Promise.allSettled(SNAPSHOT_URLS.map(url => getJson<GoldenSnapshot>(url + bust, {}, 30000)));
+  const ok = results.flatMap(r => r.status === 'fulfilled' && r.value?.stocks?.length ? [r.value] : []);
+  if (!ok.length) {
+    const message = '選股資料暫時抓不到，稍後會自動再試';
+    onProgress({ stage: 'error', message });
+    throw new Error(message);
   }
-  const message = lastErr instanceof Error ? lastErr.message : '快照下載失敗';
-  onProgress({ stage: 'error', message });
-  throw lastErr instanceof Error ? lastErr : new Error(message);
+  ok.sort((a, b) => `${b.date} ${b.generatedAt}`.localeCompare(`${a.date} ${a.generatedAt}`));
+  const data = ok[0];
+  onProgress({ stage: 'parse', message: `解析 ${data.stocks.length} 檔…` });
+  await yieldUi();
+  onProgress({ stage: 'save', message: '存入本機快取…' });
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch { /* 空間不足只留記憶體 */ }
+  onProgress({ stage: 'done', message: `資料日 ${data.date}，財報 ${data.fin.ready}/${data.fin.total} 檔` });
+  return data;
 }
