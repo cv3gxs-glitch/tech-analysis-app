@@ -32,44 +32,42 @@ jobs:
           GOLDEN_FIN_TIME: "720"
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
         run: python3 pipeline/golden_snapshot.py
-      - name: 發布快照（回 repo docs，不需 PUBLISH_TOKEN）
+      - name: 發布快照（同 repo docs，不需 PUBLISH_TOKEN）
+        # 產生步驟失敗/逾時也要發布 checkpoint，進度不能整輪丟掉
         if: always()
         run: |
-          set -e
-          for f in golden_tiers.json golden_fund.json; do
-            if [ -f "public/$f" ]; then
-              # 目標＝本 repo 的 docs/（Pages 出自 docs）。
-              mkdir -p docs
-              cp "public/$f" "docs/$f"
+          git config user.name "golden-pipeline"
+          git config user.email "actions@github.com"
+          git add docs/data/snapshot.json pipeline/state || true
+          if git diff --cached --quiet; then
+            echo "no snapshot changes"
+            exit 0
+          fi
+          git commit -m "黃金選股快照更新"
+          # 跑的期間 main 可能被其他提交推進，push 被拒就 rebase 重試，
+          # 不要因為一次 non-fast-forward 丟掉整輪回補
+          for i in 1 2 3; do
+            if git push; then
+              exit 0
             fi
+            echo "push rejected, rebase and retry ($i)"
+            git pull --rebase origin main
+            sleep 5
           done
-          # 同步到 main（docs/golden_*.json）——球球直接讀 main
-          git config user.name "golden-bot"
+          git push
+      - name: 同步到 ai-company-releases（選配，失敗不擋）
+        if: always()
+        continue-on-error: true
+        env:
+          PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+        run: |
+          [ -n "$PUBLISH_TOKEN" ] || exit 0
+          [ -f docs/data/snapshot.json ] || exit 0
+          git clone --depth 1 "https://x-access-token:${PUBLISH_TOKEN}@github.com/cv3gxs-glitch/ai-company-releases.git" /tmp/releases
+          cp docs/data/snapshot.json /tmp/releases/golden-snapshot.json
+          cd /tmp/releases
+          git config user.name "golden-pipeline"
           git config user.email "actions@github.com"
-          git add docs/golden_tiers.json docs/golden_fund.json || true
-          if git diff --cached --quiet; then echo "no change"; else
-            git commit -m "golden: snapshot update"
-            for i in 1 2 3 4 5; do
-              if git push origin HEAD:main; then echo pushed; break; fi
-              echo "push 失敗，rebase 重試 $i"
-              git pull --rebase origin main || true
-              sleep 5
-            done
-          fi
-          # 同步到 releases 分支（球球 v0.1.8+ 優先讀 releases，不受 build 部署覆蓋）
-          # 用 worktree 避免動到 main 工作區
-          git fetch origin releases 2>/dev/null || true
-          if git rev-parse --verify origin/releases >/dev/null 2>&1; then
-            git worktree add /tmp/rel origin/releases
-          else
-            git worktree add --detach /tmp/rel
-            (cd /tmp/rel && git checkout --orphan releases && git rm -rf . >/dev/null 2>&1 || true)
-          fi
-          cp docs/golden_tiers.json docs/golden_fund.json /tmp/rel/ 2>/dev/null || true
-          cd /tmp/rel
-          git config user.name "golden-bot"
-          git config user.email "actions@github.com"
-          git add golden_tiers.json golden_fund.json || true
-          if git diff --cached --quiet; then echo "releases no change"; exit 0; fi
-          git commit -m "golden: snapshot update"
-          git push origin HEAD:releases
+          git add golden-snapshot.json
+          git diff --cached --quiet || git commit -m "黃金選股快照更新"
+          git push
