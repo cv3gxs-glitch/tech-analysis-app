@@ -55,11 +55,11 @@ jobs:
           rm -rf /tmp/rel
           git clone --depth 1 "https://x-access-token:${PUBLISH_TOKEN}@github.com/cv3gxs-glitch/ai-company-releases.git" /tmp/rel
           mkdir -p /tmp/rel/docs/data
-          cp docs/data/snapshot.json /tmp/rel/docs/data/snapshot.json
+          cp docs/data/snapshot.json /tmp/rel/golden-snapshot.json
           cd /tmp/rel
           git config user.name "actions-user"
           git config user.email "actions@github.com"
-          git add docs/data/snapshot.json
+          git add golden-snapshot.json
           git diff --cached --quiet && exit 0
           git commit -m "黃金選股快照更新"
           for i in 1 2 3; do
