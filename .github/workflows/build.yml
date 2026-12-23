@@ -63,3 +63,58 @@ jobs:
           if [ -z "$VERSION" ]; then VERSION=$(grep -h -oE 'versionName[[:space:]="]+[0-9]+\.[0-9]+\.[0-9]+' android/app/build.gradle build.gradle android/app/build.gradle.kts build.gradle.kts 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true); fi
           if [ -n "$VERSION" ]; then TAG="v$VERSION"; else TAG="build-${GITHUB_RUN_NUMBER}"; fi
           gh release create "$TAG" "$APK" --title "$TAG" --notes "正式版安裝檔（建置 ${GITHUB_RUN_NUMBER}）" || gh release upload "$TAG" "$APK" --clobber
+          echo "RELEASE_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+          echo "RELEASE_APK_NAME=$(basename "$APK")" >> "$GITHUB_ENV"
+      # 更新清單由 workflow 自己發布：手動觸發／重跑也跟得上，不靠 App 輪詢到成功才寫。
+      # PUBLISH_TOKEN 由流水線同步使用者 token 進來；沒設定就警告跳過（App 端發布當備援）。
+      - name: 發布更新清單（ai-company-releases＋gist）
+        env:
+          PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+        run: |
+          if [ -z "$PUBLISH_TOKEN" ]; then echo "::warning::未設定 PUBLISH_TOKEN，跳過更新清單發布"; exit 0; fi
+          if [ -z "$RELEASE_VERSION" ]; then echo "::warning::讀不到版號，跳過更新清單發布"; exit 0; fi
+          python3 - <<'PY'
+          import base64, json, os, re, urllib.request, urllib.error
+          token = os.environ['PUBLISH_TOKEN']
+          owner, repo = os.environ['GITHUB_REPOSITORY'].split('/', 1)
+          version, tag = os.environ['RELEASE_VERSION'], os.environ['RELEASE_TAG']
+          apk_name = os.environ.get('RELEASE_APK_NAME') or 'app-release.apk'
+          vcode = None
+          for f in ('android/app/build.gradle', 'build.gradle', 'android/app/build.gradle.kts', 'build.gradle.kts'):
+              try: text = open(f, encoding='utf-8').read()
+              except OSError: continue
+              m = re.search(r'versionCode\s*=?\s*(\d+)', text)
+              if m: vcode = int(m.group(1)); break
+          import datetime
+          manifest = {
+              'versionName': version, 'versionCode': vcode,
+              'apkUrl': f'https://github.com/{owner}/{repo}/releases/download/{tag}/{apk_name}',
+              'releaseUrl': f'https://github.com/{owner}/{repo}/releases/tag/{tag}',
+              'publishedAt': datetime.datetime.now(datetime.timezone.utc).isoformat().replace('+00:00', 'Z'),
+          }
+          content = json.dumps(manifest, ensure_ascii=False, indent=2) + '\n'
+          def api(method, url, payload=None):
+              req = urllib.request.Request(url, method=method,
+                  data=json.dumps(payload).encode() if payload is not None else None,
+                  headers={'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json',
+                           'Content-Type': 'application/json'})
+              with urllib.request.urlopen(req) as r: return json.loads(r.read() or b'{}')
+          file_name = repo + '.json'
+          url = f'https://api.github.com/repos/{owner}/ai-company-releases/contents/{file_name}'
+          sha = None
+          try: sha = api('GET', url).get('sha')
+          except urllib.error.HTTPError as e:
+              if e.code != 404: raise
+          payload = {'message': 'publish update manifest ' + file_name + ' ' + version,
+                     'content': base64.b64encode(content.encode()).decode()}
+          if sha: payload['sha'] = sha
+          api('PUT', url, payload)
+          print('更新清單已發布 ai-company-releases/' + file_name + ' ' + version)
+          try:
+              api('PATCH', 'https://api.github.com/gists/84f29c8e3da960aee503ecee97790806',
+                  {'files': {file_name: {'content': content}}})
+              print('gist 更新清單已同步')
+          except Exception as e:
+              print('::warning::gist 清單同步失敗（releases 清單已發布）：' + str(e))
+          PY

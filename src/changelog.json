@@ -1,10 +1,13 @@
 [
   {
-    "version": "1.0.26",
-    "date": "2026-12-22",
+    "version": "1.0.27",
+    "date": "2026-12-23",
     "notes": [
-      "黃金選股拿掉更新按鈕，資料背景自動更新",
-      "選股清單股名旁加今日決策標籤，五種顏色全 App 統一"
+      "黃金選股快照更新",
+      "Sync golden workflow publish step from template",
+      "Sync golden workflow from template",
+      "golden backfill: 3 requests/stock, quota budget, parallel c…",
+      "Change golden-snapshot cron to every 20 minutes"
     ]
   }
 ]
