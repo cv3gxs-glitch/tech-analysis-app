@@ -44,7 +44,7 @@ export function QuoteCard({ item }: Props) {
     };
   }, [item.market, item.symbol, item.name]);
 
-  const upIsRed = !isUSMarket(item.market);
+  const upIsRed = true;
   const change = quote?.changePercent ?? null;
   const tone = change === null ? 'text-[var(--muted-foreground)]' : change > 0
     ? (upIsRed ? 'text-[var(--chart-cherryRed)]' : 'text-[var(--chart-mintGreen)]')

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Button } from '@cubelv/sdk';
 import type { AiVerdict, StatusTone } from '../lib/ai';
-import { fmtTickPrice, isUsMarket } from '../lib/tickFormat';
+import { fmtTickPrice } from '../lib/tickFormat';
 
 interface Props {
   verdict: AiVerdict | null;
@@ -15,10 +15,10 @@ interface Props {
 const stanceClass = (stance: string): string =>
   stance.includes('多') ? 'text-[var(--chart-cherryRed)]' : stance.includes('空') ? 'text-[var(--chart-mintGreen)]' : 'text-[var(--muted-foreground)]';
 
-/** 趨勢線四檔的小圓點：美股綠漲紅跌，台股紅漲綠跌 */
-const gearDot = (dir: 'up' | 'down' | 'range', us: boolean): string =>
-  dir === 'up' ? (us ? 'bg-[var(--chart-mintGreen)]' : 'bg-[var(--chart-cherryRed)]')
-    : dir === 'down' ? (us ? 'bg-[var(--chart-cherryRed)]' : 'bg-[var(--chart-mintGreen)]')
+/** 趨勢線四檔的小圓點：紅漲綠跌，台美一致 */
+const gearDot = (dir: 'up' | 'down' | 'range'): string =>
+  dir === 'up' ? 'bg-[var(--chart-cherryRed)]'
+    : dir === 'down' ? 'bg-[var(--chart-mintGreen)]'
       : 'bg-[var(--muted-foreground)]/50';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -36,10 +36,9 @@ const listOrNone = (items: string[], empty: string) =>
 export function AiVerdictCard({ verdict, loading, error, onRun, disabledReason, market }: Props) {
   const probs = verdict?.probabilities;
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
-  const us = isUsMarket(market);
   const toneText = (tone: StatusTone): string =>
-    tone === 'up' ? (us ? 'text-[var(--chart-mintGreen)]' : 'text-[var(--chart-cherryRed)]')
-      : tone === 'down' ? (us ? 'text-[var(--chart-cherryRed)]' : 'text-[var(--chart-mintGreen)]')
+    tone === 'up' ? 'text-[var(--chart-cherryRed)]'
+      : tone === 'down' ? 'text-[var(--chart-mintGreen)]'
         : tone === 'none' ? 'text-[var(--muted-foreground)]'
           : 'text-[var(--foreground)]';
   const toggleRow = (key: string) => {
@@ -138,7 +137,7 @@ export function AiVerdictCard({ verdict, loading, error, onRun, disabledReason, 
                                   <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[10px] leading-4 text-[var(--muted-foreground)]">
                                     {cell.gears.map(gear => (
                                       <span key={gear.name} className="inline-flex items-start gap-1">
-                                        <span className={`mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full ${gearDot(gear.dir, us)}`} />
+                                        <span className={`mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full ${gearDot(gear.dir)}`} />
                                         <span>{gear.name} {gear.text}</span>
                                       </span>
                                     ))}

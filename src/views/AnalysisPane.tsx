@@ -371,7 +371,7 @@ export function AnalysisPane({ stock, config, onPickStock }: Props) {
 
   const subLayers = useMemo<SubLayerSpec[]>(() => {
     const layers: SubLayerSpec[] = [];
-    // 台股紅漲綠跌、美股綠漲紅跌，多看幾個市場的人也認得出哪根是漲的
+    // 紅漲綠跌，台美一致
     const dir = directionTokens(stock.market);
     const upColor = colors.chart[dir.up];
     const downColor = colors.chart[dir.down];
@@ -658,7 +658,7 @@ export function AnalysisPane({ stock, config, onPickStock }: Props) {
                 onToggleLog={toggleLog}
                 primaryLine={showTrend ? analysis.trend.primary : null}
                 marks={marks}
-                upIsRed={!isUS(stock.market)}
+                upIsRed
                 market={stock.market}
               />
               {/* 股號直接畫在圖左上，點一下開換股 */}
@@ -697,7 +697,7 @@ export function AnalysisPane({ stock, config, onPickStock }: Props) {
 
         {!loading && bars.length > 0 && (
           <div className="rounded-lg border border-[var(--border)] bg-[var(--card)]">
-            <IndicatorTable rows={rows} active={active} colors={colors} onToggle={toggle} upIsRed={!isUS(stock.market)} />
+            <IndicatorTable rows={rows} active={active} colors={colors} onToggle={toggle} upIsRed />
           </div>
         )}
 

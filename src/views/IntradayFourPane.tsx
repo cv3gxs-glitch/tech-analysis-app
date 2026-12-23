@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, marketData, toast, useQuotes, useThemeColors, useWatchlist, useWatchlistGroups } from '@cubelv/sdk';
+import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, marketData, removeWatchlistStock, toast, useQuotes, useThemeColors, useWatchlist, useWatchlistGroups } from '@cubelv/sdk';
 import { ALL_FOUR_LINES, DEFAULT_LINE_VISIBILITY, FourLineChart, type FourLineKey, type FourLineVisibility } from '../components/FourLineChart';
 import type { Bar } from '../lib/indicators';
-import { applyQuoteToBars, buildFourLineAdvice, buildFourLineSnapshot, computeFourLines, fetchIntradayBars, fourLinePlainNote, INTRADAY_LABEL, intradayPeriodOf, plainSignalText, shortSignalText, type FourLineSnapshot, type FourLines, type IntradayPeriod, type LiveQuoteLite } from '../lib/intraday';
+import { applyQuoteToBars, buildFourLineAdvice, buildFourLineSnapshot, computeFourLines, fetchIntradayBars, INTRADAY_LABEL, intradayPeriodOf, plainSignalText, shortSignalText, type FourLineSnapshot, type FourLines, type IntradayPeriod, type LiveQuoteLite } from '../lib/intraday';
 import { isUS, marketLabel, marketOpen, PICKABLE_MARKETS } from '../lib/markets';
 import { updateTechAnalysisConfig } from '../stores/techAnalysisConfigStore';
 import { fmtTickPrice } from '../lib/tickFormat';
 import { DayTradeCheckCard } from '../components/DayTradeCheckCard';
 import { PositionBox } from '../components/PositionBox';
 import { DayTradeScanPane } from '../components/DayTradeScanPane';
-import { dayTradePlainNote, dayTradeShortText, evaluateCandidate, evaluatePosition, parseDayTradeThresholds, parsePositions, serializePositions, type DayTradeCheck, type DayTradePosition, type DayTradeThresholds } from '../lib/daytradeCandidate';
+import { dayTradeShortText, evaluateCandidate, evaluatePosition, parseDayTradeThresholds, parsePositions, serializePositions, type DayTradeCheck, type DayTradePosition, type DayTradeThresholds } from '../lib/daytradeCandidate';
 import { loadDayTradeMarks, taipeiNow } from '../data/daytradePool';
 
 interface Stock { market: string; symbol: string; name: string }
@@ -456,6 +456,7 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
 
   const removeCustom = (stock: Stock) => {
     const key = `${stock.market}:${stock.symbol}`;
+    removeWatchlistStock(stock.market, stock.symbol);
     saveCustom(customStocks.filter(item => `${item.market}:${item.symbol}` !== key));
     toast(`${stock.symbol} 已從盯盤清單移除`);
   };
@@ -495,8 +496,8 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
   const selectedPosition = selected ? positions.find(item => item.market === selected.market && item.symbol === selected.symbol) ?? null : null;
   const positionResult = selectedPosition && selectedPrice !== null ? evaluatePosition(selectedPosition, selectedPrice, selectedData?.bars, selectedPosition.market) : null;
 
-  const bullColorOf = (market: string) => (isUS(market) ? colors.chart.mintGreen : colors.chart.cherryRed);
-  const bearColorOf = (market: string) => (isUS(market) ? colors.chart.cherryRed : colors.chart.mintGreen);
+  const bullColorOf = (_market: string) => colors.chart.cherryRed;
+  const bearColorOf = (_market: string) => colors.chart.mintGreen;
 
   const todaySignalRecords = useMemo(() => {
     const list: { stock: Stock; signal: NonNullable<FourLineSnapshot['latestSignal']> }[] = [];
@@ -553,8 +554,8 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
     const data = dataMap[key];
     const snap = data?.snapshot;
     const active = key === selectedKey;
-    const upColor = isUS(stock.market) ? colors.chart.mintGreen : colors.chart.cherryRed;
-    const downColor = isUS(stock.market) ? colors.chart.cherryRed : colors.chart.mintGreen;
+    const upColor = colors.chart.cherryRed;
+    const downColor = colors.chart.mintGreen;
     const quote = quoteViews[quoteKeyOfStock(stock)];
     const displayPrice = quote?.price ?? snap?.last?.price ?? null;
     const pct = quote?.changePercent ?? snap?.last?.changePct ?? null;
@@ -620,9 +621,10 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
             type="button"
             onClick={() => removeCustom(stock)}
             title="從盯盤清單移除"
-            className="shrink-0 rounded-r-lg px-2 text-[10px] text-[var(--muted-foreground)] hover:bg-[var(--accent)] hover:text-[var(--destructive)]"
+            aria-label={`移除 ${stock.symbol}`}
+            className="flex w-8 shrink-0 items-center justify-center rounded-r-lg text-sm text-[var(--muted-foreground)] hover:bg-[var(--accent)] hover:text-[var(--destructive)]"
           >
-            移除
+            ×
           </button>
         )}
       </div>
@@ -754,7 +756,7 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
                   lines={selectedData.lines}
                   signals={selectedData.snapshot.signals}
                   colors={colors}
-                  upIsRed={!isUS(selected.market)}
+                  upIsRed
                   market={selected.market}
                   height={300}
                   visibleLines={visibleLines}
@@ -764,8 +766,8 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
                   onLegendScrollLeftChange={left => { void updateTechAnalysisConfig({ intradayLegendScroll: Math.round(left) } as any); }}
                 />
                 {selectedAdvice && (
-                  <div className="mx-1 mb-1 rounded-md border border-[var(--border)] bg-[var(--background)] p-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                  <details className="mx-1 mb-1 rounded-md border border-[var(--border)] bg-[var(--background)] p-2">
+                    <summary className="flex cursor-pointer flex-wrap items-center gap-1.5">
                       <span className="text-xs font-semibold text-[var(--foreground)]">現在怎麼看</span>
                       <span
                         className="rounded px-1.5 py-0.5 text-[10px] font-medium"
@@ -776,7 +778,7 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
                       >
                         {selectedAdvice.verdictLabel}
                       </span>
-                    </div>
+                    </summary>
                     <p className="mt-1 text-xs leading-5 text-[var(--foreground)]">{selectedAdvice.headline}</p>
                     {selectedAdvice.actions.length > 0 && (
                       <ul className="mt-1 space-y-0.5">
@@ -790,7 +792,7 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
                     )}
                     <p className="mt-1 text-xs leading-5 text-[var(--muted-foreground)]">{selectedAdvice.latestSignalLine}</p>
                     <p className="mt-1 text-[10px] leading-4 text-[var(--muted-foreground)]">依最新一根分 K 計算，僅供研究參考，不構成投資建議。</p>
-                  </div>
+                  </details>
                 )}
                 {selectedCheck && <DayTradeCheckCard check={selectedCheck} market={selected.market} colors={colors} />}
                 <PositionBox
@@ -822,7 +824,6 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
                     <div className="font-mono tabular-nums" style={{ color: colors.chart.turquoiseTeal }}>{fmtPrice(selectedData.snapshot.lines.volumePrice, selected.market)}</div>
                   </div>
                 </div>
-                <div className="mb-1 px-1 text-[10px] leading-4 text-[var(--muted-foreground)]">{fourLinePlainNote}</div>
                 {selectedData.snapshot.todaySignals.length > 0 && (
                   <details className="mt-1 px-1">
                     <summary className="cursor-pointer text-[11px] font-medium text-[var(--foreground)]">今日訊號（{selectedData.snapshot.todaySignals.length}）</summary>
@@ -839,18 +840,6 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
               </>
             )}
 
-            <details className="mt-1 rounded-md border border-[var(--border)] px-2 py-1 text-[11px] leading-5 text-[var(--muted-foreground)]">
-              <summary className="cursor-pointer text-[var(--foreground)]">四條線怎麼算、訊號怎麼來</summary>
-              <p className="mt-1">{fourLinePlainNote}<br />
-                均價線＝當日累計（每根 (高+低+收)/3 × 成交量）÷ 當日累計成交量，每天開盤重算。<br />
-                快線＝收盤價 5 根均線；慢線＝收盤價 20 根均線。<br />
-                量價線＝最近 20 根以成交量加權的平均價（滾動）。<br />
-                圖上方的線名可以點一下開關，狀態會記住。<br />
-                排列：快線在慢線上方且股價站上均價線＝偏多排列；反過來＝偏空排列；其餘＝多空糾結。<br />
-                訊號：快線穿越慢線或均價線、股價站上／跌破均價線、量價線穿越均價線。<br />
-                強勢訊號：排列成立＋當根有穿越＋當根成交量達前 20 根平均量 1.5 倍以上，才標強勢多頭／空頭，並寫出符合哪幾條。<br />
-                {dayTradePlainNote}</p>
-            </details>
           </div>
         )}
 
@@ -861,7 +850,7 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
               自選清單目前是空的，可以按右上角「＋」輸入股號或名稱加入盯盤股，或到「技術分析」分頁的換股清單按＋自選。
             </div>
           )}
-          {allStocks.map(stock => renderRow(stock, customKeys.has(`${stock.market}:${stock.symbol}`) && !platformKeys.has(`${stock.market}:${stock.symbol}`)))}
+          {allStocks.map(stock => renderRow(stock, true))}
         </div>
       </div>
       )}

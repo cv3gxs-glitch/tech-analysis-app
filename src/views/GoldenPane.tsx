@@ -58,7 +58,7 @@ export function GoldenPane({onPickStock}:{onPickStock:(s:{market:string;symbol:s
      <div className="flex items-center gap-2 px-1 py-1">
        <button className="text-sm text-[var(--primary)]" onClick={()=>setView('list')}>‹ 返回</button>
        <span className="font-mono text-sm text-[var(--muted-foreground)]">{detail.s}</span>
-       <span className="font-semibold truncate">{detail.n}</span><DecisionTag decision={tags[`${detail.m}:${detail.s}`]} />
+       <span className="w-[4.2rem] shrink-0 truncate font-semibold">{detail.n}</span><DecisionTag decision={tags[`${detail.m}:${detail.s}`]} />
        <span className="ml-auto font-mono font-semibold">{fmt(detail.px)} <span className={detail.chg>0?'text-red-400':detail.chg<0?'text-emerald-400':''}>{detail.chg>0?'+':''}{fmt(detail.chg)}</span></span>
      </div>
      <button className="mb-[5px] w-full rounded-lg bg-[var(--primary)] py-1.5 text-sm font-semibold text-black" onClick={()=>onPickStock({market:detail.m,symbol:detail.s,name:detail.n})}>看技術分析</button>
@@ -94,7 +94,7 @@ export function GoldenPane({onPickStock}:{onPickStock:(s:{market:string;symbol:s
          <div className="flex items-center gap-1.5">
            <span className="shrink-0 rounded bg-[var(--muted)] px-1 text-[10px] text-[var(--muted-foreground)]">{stock.m==='TWSE'?'上市':'上櫃'}</span>
            <span className="font-mono text-xs text-[var(--muted-foreground)]">{stock.s}</span>
-           <span className="truncate text-sm font-semibold">{stock.n}</span><DecisionTag decision={tags[`${stock.m}:${stock.s}`]} />
+           <span className="w-[4.2rem] shrink-0 truncate text-sm font-semibold">{stock.n}</span><DecisionTag decision={tags[`${stock.m}:${stock.s}`]} />
            <span className="ml-auto shrink-0 font-mono text-sm font-semibold">{fmt(stock.px)} <span className={`text-xs ${stock.chg>0?'text-red-400':stock.chg<0?'text-emerald-400':'text-[var(--muted-foreground)]'}`}>{stock.chg>0?'+':''}{fmt(stock.chg)}</span></span>
          </div>
          <div className="mt-0.5 grid grid-cols-3 gap-x-2 text-[11px] leading-4 text-[var(--muted-foreground)]">

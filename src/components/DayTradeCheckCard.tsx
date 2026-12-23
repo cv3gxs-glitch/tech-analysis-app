@@ -1,13 +1,9 @@
 import { renderIcon, type ThemeColors } from '@cubelv/sdk';
 import type { DayTradeCheck } from '../lib/daytradeCandidate';
-import { isUS } from '../lib/markets';
 import { fmtTickPrice } from '../lib/tickFormat';
 
-export const dayTradeDirColor = (side: 'long' | 'short', market: string, colors: ThemeColors): string => {
-  const up = isUS(market) ? colors.chart.mintGreen : colors.chart.cherryRed;
-  const down = isUS(market) ? colors.chart.cherryRed : colors.chart.mintGreen;
-  return side === 'long' ? up : down;
-};
+export const dayTradeDirColor = (side: 'long' | 'short', _market: string, colors: ThemeColors): string =>
+  side === 'long' ? colors.chart.cherryRed : colors.chart.mintGreen;
 
 interface BodyProps {
   check: DayTradeCheck;
@@ -94,8 +90,8 @@ export function DayTradeCheckCard({ check, market, colors }: CardProps) {
   const badgeColor = enter ? dirColor : 'var(--muted-foreground)';
   const badgeBg = enter ? `${dirColor}22` : 'var(--accent)';
   return (
-    <div className="mx-1 mb-1 rounded-md border border-[var(--border)] bg-[var(--background)] p-2">
-      <div className="flex flex-wrap items-center gap-1.5">
+    <details className="mx-1 mb-1 rounded-md border border-[var(--border)] bg-[var(--background)] p-2">
+      <summary className="flex cursor-pointer flex-wrap items-center gap-1.5">
         <span className="text-xs font-semibold text-[var(--foreground)]">當沖條件</span>
         <span
           className="rounded px-1.5 py-0.5 text-[10px] font-medium"
@@ -110,10 +106,10 @@ export function DayTradeCheckCard({ check, market, colors }: CardProps) {
         >
           {check.statusLabel}
         </span>
-      </div>
+      </summary>
       <div className="mt-1.5">
         <DayTradeCheckBody check={check} market={market} colors={colors} />
       </div>
-    </div>
+    </details>
   );
 }

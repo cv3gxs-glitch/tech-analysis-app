@@ -297,3 +297,30 @@ console.log('golden tests ok');
   assert.ok(wf.includes('if: always()') && wf.includes('git pull --rebase'), 'publish always + push retry');
   console.log('golden backfill guard ok');
 }
+
+// --- v1.0.29 截圖驗收修正（靜態檢查） ---
+{
+  const intraday = readFileSync(new URL('../src/views/IntradayFourPane.tsx', import.meta.url), 'utf8');
+  assert.ok(intraday.includes('removeWatchlistStock(stock.market, stock.symbol)'), 'watch row remove persists platform watchlist');
+  assert.ok(intraday.includes('renderRow(stock, true)'), 'every watch row removable');
+  assert.ok(!intraday.includes('四條線怎麼算'), 'old four-line explanation removed');
+  assert.ok(intraday.includes('<details className="mx-1 mb-1') && intraday.includes('現在怎麼看'), 'advice collapsible default closed');
+  assert.ok(!/isUS\([^)]*\) \? colors\.chart\.mintGreen/.test(intraday), 'US colors not flipped');
+  const checkCard = readFileSync(new URL('../src/components/DayTradeCheckCard.tsx', import.meta.url), 'utf8');
+  assert.ok(checkCard.includes('<details') && checkCard.includes('當沖條件'), 'day-trade conditions collapsible default closed');
+  const golden = readFileSync(new URL('../src/views/GoldenPane.tsx', import.meta.url), 'utf8');
+  assert.ok(golden.includes('w-[4.2rem] shrink-0 truncate'), 'golden name fixed column so tag aligns');
+  const tag = readFileSync(new URL('../src/components/DecisionTag.tsx', import.meta.url), 'utf8');
+  assert.ok(tag.includes('w-[3.4rem]'), 'decision tag fixed width');
+  const settings = readFileSync(new URL('../src/components/SettingsDialog.tsx', import.meta.url), 'utf8');
+  assert.ok(settings.indexOf('當沖通知') < settings.indexOf('AI 來源'), 'notify toggle first in settings');
+  assert.ok(settings.includes('dayTradeNotify: form.dayTradeNotify !== false'), 'notify toggle persisted on save');
+  const notify = readFileSync(new URL('../src/data/daytradeNotify.ts', import.meta.url), 'utf8');
+  assert.ok(notify.includes('getConfig().dayTradeNotify === false'), 'notify scan reads toggle');
+}
+{
+  const mf = readFileSync(new URL('../src/lib/marketFormat.ts', import.meta.url), 'utf8');
+  assert.ok(mf.includes("return { up: 'cherryRed', down: 'mintGreen' }"), 'Taiwan colors for all markets');
+  const aiCard = readFileSync(new URL('../src/components/AiVerdictCard.tsx', import.meta.url), 'utf8');
+  assert.ok(!aiCard.includes('綠漲紅跌') && !aiCard.includes('us ?'), 'AI card no US color flip');
+}

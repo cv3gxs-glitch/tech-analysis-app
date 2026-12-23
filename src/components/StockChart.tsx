@@ -84,7 +84,7 @@ interface Props {
   primaryLine?: 'upper' | 'lower' | null;
   /** 線上的記號：錨點、碰到的點、破線那一根 */
   marks?: ChartMark[];
-  /** 漲跌色慣例：台股紅漲綠跌（預設）、美股綠漲紅跌 */
+  /** 漲跌色：紅漲綠跌（台美一致） */
   upIsRed?: boolean;
   /** 目前畫面看得到的那段 K 棒索引範圍：趨勢線、通道、支撐壓力都照這段畫與算 */
   viewRange?: { from: number; to: number };

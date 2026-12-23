@@ -8,7 +8,7 @@ interface Props {
   active: ReadonlySet<IndicatorKey>;
   colors: ThemeColors;
   onToggle: (key: IndicatorKey) => void;
-  /** 台股紅漲綠跌（預設）、美股綠漲紅跌 */
+  /** 紅漲綠跌（台美一致） */
   upIsRed?: boolean;
 }
 

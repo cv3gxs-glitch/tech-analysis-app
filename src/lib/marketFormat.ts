@@ -22,22 +22,14 @@ export function displayDigits(value?: MarketDataDecimal, market?: string): numbe
     return Math.min(value.scale, Math.max(market === 'TAIFEX' ? 0 : 2, significant));
 }
 
-// 台灣市場紅漲綠跌；美股、港股、加密貨幣（CRYPTO）、匯率（FX）綠漲紅跌。市場收 string，報價與持股的市場都能直接傳。
-// 一組市場（持股總覽、配置比重這類跨市場的合計）：全部是綠漲的市場才綠漲，有台灣市場或一個市場都沒有時紅漲。
-const RED_UP_MARKETS = new Set<string>(['TWSE', 'TPEX', 'ESB', 'TAIFEX']);
-
+// 全 App 一律台灣顏色：紅漲綠跌（台股、美股都一樣，使用者 2026-12-23 定案）。
 type DirectionToken = 'cherryRed' | 'mintGreen';
 
-/** 決定漲跌色的市場：單一市場，或合計裡的全部市場。 */
+/** 決定漲跌色的市場：單一市場，或合計裡的全部市場。顏色不分市場，參數保留給呼叫端相容。 */
 export type DirectionMarket = string | readonly string[];
 
-export function directionTokens(market: DirectionMarket): { up: DirectionToken; down: DirectionToken } {
-    const redUp = typeof market === 'string'
-        ? RED_UP_MARKETS.has(market)
-        : market.length === 0 || market.some(entry => RED_UP_MARKETS.has(entry));
-    return redUp
-        ? { up: 'cherryRed', down: 'mintGreen' }
-        : { up: 'mintGreen', down: 'cherryRed' };
+export function directionTokens(_market: DirectionMarket): { up: DirectionToken; down: DirectionToken } {
+    return { up: 'cherryRed', down: 'mintGreen' };
 }
 
 // ───── 集合競價試撮 ─────
