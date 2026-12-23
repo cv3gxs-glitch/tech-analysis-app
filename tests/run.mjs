@@ -143,13 +143,87 @@ assert.ok(gate.includes('量價背離觀察') && gate.includes('不是賣出結�
 assert.ok(gate.includes('高檔中性觀察'), 'KD downgrade wording is neutral, not bullish');
 
 
-// --- 當沖六項：量價線在均價線上方不可漏（移植曾少這一項；daytrade 的相對匯入無副檔名，node 不能直接載入，用來源守門）---
-const daytrade = readFileSync(new URL('../src/lib/daytrade.ts', import.meta.url), 'utf8');
-for (const key of ['vwap', 'trend', 'volumePrice', 'orderFlow', 'volume', 'breakout']) {
-  assert.ok(daytrade.includes(`key: '${key}'`), `day-trade condition ${key} present`);
-}
-assert.ok(daytrade.includes('量價線在均價線上方') && daytrade.includes('量價線在均價線下方'), 'volumePrice condition mirrored for long/short');
-assert.ok(daytrade.includes('六項是'), 'plain note says six conditions');
+// --- 當沖候選引擎：先分多空、門檻、gap、enter、池篩選 ---
+import { assignCandidateSide, evaluateCandidate, scorePoolCandidate, DEFAULT_DAYTRADE_THRESHOLDS } from '../src/lib/daytradeCandidate.ts';
+assert.equal(assignCandidateSide({ price: 100, changeRate: 3 }), 'long');
+assert.equal(assignCandidateSide({ price: 100, changeRate: -3 }), 'short');
+assert.equal(assignCandidateSide({ price: 100, changeRate: 0, averagePrice: 99 }), 'long');
+assert.equal(assignCandidateSide({ price: 100, changeRate: null, averagePrice: 101 }), 'short');
+assert.equal(assignCandidateSide({ price: 100 }), 'long', 'missing change and average defaults long');
+assert.equal(Object.keys(DEFAULT_DAYTRADE_THRESHOLDS).length, 18, '18 thresholds');
+
+const longQuote = {
+  price: 104, open: 101, high: 104.5, low: 100.5, averagePrice: 103,
+  totalVolume: 20000, yesterdayVolume: 20000,
+  outerVolume: 12000, innerVolume: 8000, sidesDate: '20261224', tradeDate: '20261224',
+  changeRate: 4, amount: 104 * 20000 * 1000, dayTradeMark: 'A', bid1: 103.5, ask1: 104,
+};
+const longEnter = evaluateCandidate(longQuote, { elapsedMinutes: 120, marketLongOk: true });
+assert.equal(longEnter.side, 'long');
+assert.equal(longEnter.status, 'enter', `long all pass enters: ${longEnter.missing.join(',')}`);
+assert.ok(longEnter.levels && longEnter.levels.stop < 104 && longEnter.levels.target > 104, 'long plan levels');
+// 開盤 guard 內不 enter
+assert.equal(evaluateCandidate(longQuote, { elapsedMinutes: 20, marketLongOk: true }).status, 'guard');
+// 內外盤缺資料寧缺勿推
+const noSides = evaluateCandidate({ ...longQuote, outerVolume: null, innerVolume: null }, { elapsedMinutes: 120, marketLongOk: true });
+assert.notEqual(noSides.status, 'enter');
+assert.ok(noSides.missing.some(g => g.includes('內外盤')), 'missing sides is a gap');
+// 大盤未站上分時均價擋多方；缺指數資料不擋
+assert.ok(evaluateCandidate(longQuote, { elapsedMinutes: 120, marketLongOk: false }).missing.some(g => g.includes('大盤與櫃買')));
+assert.equal(evaluateCandidate(longQuote, { elapsedMinutes: 120, marketLongOk: null }).status, 'enter');
+// 空方：跌幅 >6% 不追空、B 註記不能做空
+const shortQuote = {
+  price: 96, open: 99, high: 99.5, low: 96, averagePrice: 97.5,
+  totalVolume: 20000, yesterdayVolume: 20000,
+  outerVolume: 6000, innerVolume: 14000, sidesDate: '20261224', tradeDate: '20261224',
+  changeRate: -4, amount: 96 * 20000 * 1000, dayTradeMark: 'A', bid1: 95.9, ask1: 96,
+};
+assert.equal(evaluateCandidate(shortQuote, { elapsedMinutes: 120 }).status, 'enter', 'short all pass enters');
+const chaseShort = evaluateCandidate({ ...shortQuote, changeRate: -7 }, { elapsedMinutes: 120 });
+assert.ok(chaseShort.missing.some(g => g.includes('不追空')), 'drop over 6% no chase');
+assert.ok(evaluateCandidate({ ...shortQuote, dayTradeMark: 'B' }, { elapsedMinutes: 120 }).missing.some(g => g.includes('只能先買後賣')));
+
+// 池篩選：21 根、前日金額/振幅/量比/5日20日漲幅全過才有分數
+const mkDaily = (i, close, volume, high = close * 1.04, low = close * 0.96) => ({
+  date: `202611${String(i + 1).padStart(2, '0')}`, open: close, high, low, close, volume,
+});
+const poolBars = Array.from({ length: 25 }, (_, i) => mkDaily(i, 90 + i, 10000));
+poolBars[24] = mkDaily(24, 114, 30000, 120, 108);
+const poolScore = scorePoolCandidate(poolBars);
+assert.ok(poolScore && poolScore.score > 0, 'active candidate scored');
+assert.equal(scorePoolCandidate(poolBars.slice(0, 20)), null, 'under 21 bars rejected');
+const flatBars = Array.from({ length: 25 }, (_, i) => mkDaily(i, 100, 10000, 101, 99));
+assert.equal(scorePoolCandidate(flatBars), null, 'low amplitude/turnover rejected');
+
+// --- AI 自動切換：輪替順序、成功切換、全失敗彙總、無金鑰 ---
+import { rotationOrder, runWithAiFallback } from '../src/lib/aiRotation.ts';
+const aiKeys = { agnesKey: 'a', groqKey: '', cohereKey: 'c', nvidiaKey: 'n' };
+assert.deepEqual(rotationOrder('cohere', aiKeys), ['cohere', 'agnes', 'nvidia'], 'selected first, only filled');
+assert.deepEqual(rotationOrder('groq', aiKeys), ['agnes', 'cohere', 'nvidia'], 'unfilled selected skipped');
+const tried = [];
+const rotated = await runWithAiFallback('agnes', aiKeys, async (source) => {
+  tried.push(source);
+  if (source === 'agnes') throw new Error('quota');
+  return 'ok';
+});
+assert.equal(rotated.source, 'cohere');
+assert.deepEqual(tried, ['agnes', 'cohere']);
+assert.deepEqual(rotated.failedBefore, ['agnes']);
+await assert.rejects(
+  runWithAiFallback('agnes', aiKeys, async () => { throw new Error('down'); }),
+  /AI 全部失敗.*Agnes.*Cohere.*NVIDIA/,
+  'full round failure lists each provider',
+);
+await assert.rejects(
+  runWithAiFallback('agnes', { agnesKey: '', groqKey: '', cohereKey: '', nvidiaKey: '' }, async () => 'x'),
+  /尚未填入金鑰/,
+  'no keys guidance',
+);
+const aiSource = readFileSync(new URL('../src/lib/ai.ts', import.meta.url), 'utf8');
+assert.ok(!aiSource.includes("'platform'"), 'platform source removed from ai.ts');
+const configCore = readFileSync(new URL('../src/store/configCore.ts', import.meta.url), 'utf8');
+assert.ok(configCore.includes('dayTradeNotify: true'), 'day-trade notify default on');
+console.log('daytrade candidate + ai rotation tests ok');
 
 console.log('all tests passed');
 
@@ -165,7 +239,7 @@ console.log('all tests passed');
   assert.deepEqual(versions, [...versions].sort().reverse(), 'changelog newest first');
   assert.ok(about.includes("from '../changelog.json'"), 'AboutDialog reads changelog.json');
   assert.ok(!about.includes('LATEST_UPDATE'), 'no hand-written latest update list');
-  for (const kw of ['檢查更新', '60 根', '當沖六項']) {
+  for (const kw of ['檢查更新', '60 根', '當沖候選池']) {
     assert.ok(about.includes(kw), `plugin description mentions ${kw}`);
   }
 }

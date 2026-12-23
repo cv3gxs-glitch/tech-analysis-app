@@ -1,5 +1,5 @@
 import { renderIcon, type ThemeColors } from '@cubelv/sdk';
-import type { DayTradeCheck } from '../lib/daytrade';
+import type { DayTradeCheck } from '../lib/daytradeCandidate';
 import { isUS } from '../lib/markets';
 import { fmtTickPrice } from '../lib/tickFormat';
 

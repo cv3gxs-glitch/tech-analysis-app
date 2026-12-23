@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, type ThemeColors } from '@cubelv/sdk';
-import type { DayTradeCheck, DayTradePosition, DayTradeSide, PositionResult } from '../lib/daytrade';
-import { DEFAULT_DAYTRADE_THRESHOLDS } from '../lib/daytrade';
+import type { DayTradeCheck, DayTradePosition, DayTradeSide, PositionResult } from '../lib/daytradeCandidate';
+import { DEFAULT_DAYTRADE_THRESHOLDS } from '../lib/daytradeCandidate';
 import { isUS, marketClock } from '../lib/markets';
 import { fmtTickPrice, roundToTick } from '../lib/tickFormat';
 import { dayTradeDirColor } from './DayTradeCheckCard';

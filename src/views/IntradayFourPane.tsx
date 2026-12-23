@@ -9,7 +9,8 @@ import { fmtTickPrice } from '../lib/tickFormat';
 import { DayTradeCheckCard } from '../components/DayTradeCheckCard';
 import { PositionBox } from '../components/PositionBox';
 import { DayTradeScanPane } from '../components/DayTradeScanPane';
-import { buildDayTradeCheck, dayTradePlainNote, dayTradeShortText, evaluatePosition, parseDayTradeThresholds, parsePositions, serializePositions, type DayTradePosition } from '../lib/daytrade';
+import { dayTradePlainNote, dayTradeShortText, evaluateCandidate, evaluatePosition, parseDayTradeThresholds, parsePositions, serializePositions, type DayTradeCheck, type DayTradePosition, type DayTradeThresholds } from '../lib/daytradeCandidate';
+import { loadDayTradeMarks, taipeiNow } from '../data/daytradePool';
 
 interface Stock { market: string; symbol: string; name: string }
 
@@ -32,6 +33,9 @@ interface QuoteView extends LiveQuoteLite {
   outerVolume: number | null;
   innerVolume: number | null;
   sidesDate: string | null;
+  bid1: number | null;
+  ask1: number | null;
+  amount: number | null;
 }
 
 interface DayTradeAlert {
@@ -76,6 +80,9 @@ const toQuoteView = (raw: any): QuoteView | null => {
     outerVolume: typeof raw.sides?.outerVolume === 'number' ? raw.sides.outerVolume : null,
     innerVolume: typeof raw.sides?.innerVolume === 'number' ? raw.sides.innerVolume : null,
     sidesDate: raw.sides?.date ? String(raw.sides.date) : null,
+    bid1: decimalNumber(raw.bid1),
+    ask1: decimalNumber(raw.ask1),
+    amount: typeof raw.amount === 'number' && Number.isFinite(raw.amount) ? raw.amount : null,
   };
 };
 
@@ -130,6 +137,50 @@ const clockText = (ms: number, withSeconds = false): string => {
   }).format(new Date(ms));
 };
 
+
+/** 盯盤清單的當沖檢核：與候選池同一套引擎；均價用四線 VWAP、昨日量用分 K 前一交易日。 */
+function candidateCheck(
+  stock: Stock,
+  data: RowData | undefined,
+  quote: QuoteView | undefined,
+  thresholds: DayTradeThresholds,
+  marks: Map<string, string>,
+): DayTradeCheck | null {
+  if (!data?.bars.length || !data.lines) return null;
+  if (stock.market !== 'TWSE' && stock.market !== 'TPEX') {
+    const idle = evaluateCandidate({ price: null }, { elapsedMinutes: 270, thresholds });
+    return { ...idle, reason: '當沖候選只支援台股' };
+  }
+  const bars = data.bars;
+  const today = bars[bars.length - 1].date;
+  const prevDates = [...new Set(bars.map(bar => bar.date).filter(date => date < today))];
+  const yesterdayVolume = prevDates.length
+    ? bars.filter(bar => bar.date === prevDates[prevDates.length - 1]).reduce((sum, bar) => sum + bar.volume, 0) || null
+    : null;
+  const now = taipeiNow();
+  const elapsed = now.ymd === today ? Math.min(270, Math.max(1, now.minutes - 540)) : 270;
+  const vwap = data.lines.vwap[bars.length - 1];
+  return evaluateCandidate({
+    price: quote?.price ?? bars[bars.length - 1].close,
+    open: quote?.open ?? bars.find(bar => bar.date === today)?.open ?? null,
+    high: quote?.high ?? Math.max(...bars.filter(bar => bar.date === today).map(bar => bar.high)),
+    low: quote?.low ?? Math.min(...bars.filter(bar => bar.date === today).map(bar => bar.low)),
+    averagePrice: quote?.averagePrice ?? vwap ?? null,
+    totalVolume: quote?.totalVolume ?? bars.filter(bar => bar.date === today).reduce((sum, bar) => sum + bar.volume, 0),
+    yesterdayVolume: quote?.yesterdayVolume ?? yesterdayVolume,
+    outerVolume: quote?.outerVolume ?? null,
+    innerVolume: quote?.innerVolume ?? null,
+    sidesDate: quote?.sidesDate ?? null,
+    tradeDate: quote?.tradeDate ?? today,
+    changeRate: quote?.changePercent ?? null,
+    amount: quote?.amount ?? null,
+    amountEstimated: true,
+    dayTradeMark: marks.get(`${stock.market}:${stock.symbol}`) ?? null,
+    bid1: quote?.bid1 ?? null,
+    ask1: quote?.ask1 ?? null,
+  }, { elapsedMinutes: elapsed, marketLongOk: null, thresholds });
+}
+
 export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
   const colors = useThemeColors();
   const { groups, loading: groupsLoading, error: groupsError } = useWatchlistGroups();
@@ -140,6 +191,12 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
   const [viewMode, setViewMode] = useState<'watch' | 'scan'>('watch');
   const [positions, setPositions] = useState<DayTradePosition[]>(() => parsePositions(config?.intradayPositions));
   const thresholds = useMemo(() => parseDayTradeThresholds(config?.intradayDayTrade), [config?.intradayDayTrade]);
+  const [dayTradeMarks, setDayTradeMarks] = useState<Map<string, string>>(new Map());
+  useEffect(() => {
+    let cancelled = false;
+    loadDayTradeMarks().then(marks => { if (!cancelled) setDayTradeMarks(marks); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
   const [alerts, setAlerts] = useState<DayTradeAlert[]>([]);
   const prevStatusRef = useRef<Record<string, string>>({});
   const prevWarnRef = useRef<Record<string, string>>({});
@@ -433,8 +490,8 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
   const selectedQuoteError = selected ? (quotesState.errors || {})[quoteKeyOfStock(selected)] : '';
   const selectedCheck = useMemo(() => {
     if (!selected || !selectedData?.bars.length || !selectedData.lines) return null;
-    return buildDayTradeCheck(selectedData.bars, selectedData.lines, selectedQuote ?? null, selected.market, thresholds);
-  }, [selected, selectedData, selectedQuote, thresholds]);
+    return candidateCheck(selected, selectedData, selectedQuote, thresholds, dayTradeMarks);
+  }, [selected, selectedData, selectedQuote, thresholds, dayTradeMarks]);
   const selectedPosition = selected ? positions.find(item => item.market === selected.market && item.symbol === selected.symbol) ?? null : null;
   const positionResult = selectedPosition && selectedPrice !== null ? evaluatePosition(selectedPosition, selectedPrice, selectedData?.bars, selectedPosition.market) : null;
 
@@ -461,8 +518,8 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
       const data = dataMap[key];
       if (!data?.bars.length || !data.lines || !data.snapshot?.ok) continue;
       const quote = quoteViews[quoteKeyOfStock(stock)];
-      const check = buildDayTradeCheck(data.bars, data.lines, quote ?? null, stock.market, thresholds);
-      if (!check.ok) continue;
+      const check = candidateCheck(stock, data, quote, thresholds, dayTradeMarks);
+      if (!check?.ok) continue;
       const prev = prevStatusRef.current[key];
       prevStatusRef.current[key] = check.status;
       if (prev !== undefined && prev !== 'enter' && check.status === 'enter') {
@@ -489,7 +546,7 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
     }
     if (created.length) setAlerts(prev => [...created, ...prev].slice(0, 30));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dataMap, quoteViews, allStocks, positions, thresholds]);
+  }, [dataMap, quoteViews, allStocks, positions, thresholds, dayTradeMarks]);
 
   const renderRow = (stock: Stock, removable: boolean) => {
     const key = `${stock.market}:${stock.symbol}`;
@@ -503,7 +560,7 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
     const pct = quote?.changePercent ?? snap?.last?.changePct ?? null;
     const changeColor = pct === null ? colors.foreground : pct >= 0 ? upColor : downColor;
     const rowAdvice = buildFourLineAdvice(snap, stock.market);
-    const rowCheck = data?.bars.length && data.lines ? buildDayTradeCheck(data.bars, data.lines, quote ?? null, stock.market, thresholds) : null;
+    const rowCheck = candidateCheck(stock, data, quote, thresholds, dayTradeMarks);
     const rowPosition = positions.find(item => item.market === stock.market && item.symbol === stock.symbol) ?? null;
     const rowPosResult = rowPosition ? evaluatePosition(rowPosition, displayPrice, data?.bars, stock.market) : null;
     const checkEnter = !!rowCheck?.ok && rowCheck.status === 'enter';
@@ -647,7 +704,6 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
       {viewMode === 'scan' ? (
         <DayTradeScanPane
           colors={colors}
-          thresholds={thresholds}
           existingKeys={new Set(allStocks.map(stock => keyOfStock(stock)))}
           onAdd={addCustom}
         />

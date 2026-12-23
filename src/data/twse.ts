@@ -10,6 +10,11 @@ const MIS_HEADERS = {
   Referer: 'https://mis.twse.com.tw/stock/index.jsp',
 };
 
+const firstPrice = (value: unknown): number | null => {
+  const first = String(value ?? '').split('_')[0];
+  return toNumber(first);
+};
+
 const prefixOf = (market: string): string | null => (market === 'TWSE' ? 'tse' : market === 'TPEX' ? 'otc' : null);
 
 const toNumber = (value: unknown): number | null => {
@@ -45,6 +50,12 @@ function parseMisItem(item: any, market: string): RawQuote | null {
     averagePrice: null,
     yesterdayVolume: null,
     sides: null,
+    bid1: firstPrice(item.b),
+    ask1: firstPrice(item.a),
+    // MIS 沒有成交金額欄位，用現價×總量估計並標示
+    amount: price !== null && volume !== null ? price * volume * 1000 : null,
+    amountEstimated: true,
+    dayTradeMark: null,
   };
 }
 

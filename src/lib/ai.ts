@@ -5,7 +5,9 @@ import type { Period } from './indicators';
 import type { FibBrief } from './fib';
 import type { ChannelBrief } from './channel';
 
-export type AiSource = 'platform' | 'agnes' | 'groq' | 'cohere' | 'nvidia';
+import { runWithAiFallback, type AiKeys, type AiSource } from './aiRotation';
+
+export type { AiKeys, AiSource } from './aiRotation';
 
 export interface PeriodBrief {
   period: Period;
@@ -72,13 +74,10 @@ export interface AiVerdict {
   probabilities: { up: number; down: number; side: number };
   conclusion: string;
   error?: string;
-}
-
-export interface AiKeys {
-  agnesKey: string;
-  groqKey: string;
-  cohereKey: string;
-  nvidiaKey: string;
+  /** 這次實際成功的 AI 來源（自動切換後可能與選定的不同） */
+  usedSource?: AiSource;
+  /** 成功前失敗、被自動跳過的來源 */
+  switchedFrom?: AiSource[];
 }
 
 const AGNES_URL = 'https://apihub.agnes-ai.com/v1/chat/completions';
@@ -431,13 +430,10 @@ export async function requestVerdict(args: {
   relation: string;
 }): Promise<AiVerdict> {
   const prompt = payloadText(args.stock, args.briefs, args.ruleProbs, args.relation);
-  let content = '';
-  if (args.source === 'platform') {
-    throw new Error('App 版沒有平台 AI。請到右上角設定，改用 Agnes、Groq、Cohere 或 NVIDIA 並填入自己的金鑰');
-  } else {
-    const key = args.source === 'agnes' ? args.keys.agnesKey : args.source === 'groq' ? args.keys.groqKey : args.source === 'cohere' ? args.keys.cohereKey : args.keys.nvidiaKey;
-    content = await callBrain(args.source, key, SYSTEM_PROMPT, prompt);
-  }
+  // 自動切換：先試選定的，失敗自動試下一家有填金鑰的，整輪失敗才丟錯
+  const rotated = await runWithAiFallback(args.source, args.keys, (source, key) =>
+    callBrain(source, key, SYSTEM_PROMPT, prompt));
+  const content = rotated.value;
 
   const raw = extractJson(content);
   const statusRows = buildStatusRows(args.briefs, args.stock.market);
@@ -469,6 +465,8 @@ export async function requestVerdict(args: {
       periodRelation: args.relation,
       probabilities: args.ruleProbs,
       conclusion: content.slice(0, 400) || '沒有取得 AI 回覆。',
+      usedSource: rotated.source,
+      switchedFrom: rotated.failedBefore,
     };
   }
   const clean = (value: unknown): string => sanitizePriceText(String(value ?? ''), args.stock.market);
@@ -511,5 +509,7 @@ export async function requestVerdict(args: {
     periodRelation: clean(raw.periodRelation ?? args.relation),
     probabilities: mergeProbabilities(raw, args.ruleProbs, tolerance),
     conclusion: clean(raw.conclusion ?? ''),
+    usedSource: rotated.source,
+    switchedFrom: rotated.failedBefore,
   };
 }

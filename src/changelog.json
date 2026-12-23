@@ -1,13 +1,11 @@
 [
   {
-    "version": "1.0.27",
+    "version": "1.0.28",
     "date": "2026-12-23",
     "notes": [
-      "黃金選股快照更新",
-      "Sync golden workflow publish step from template",
-      "Sync golden workflow from template",
-      "golden backfill: 3 requests/stock, quota budget, parallel c…",
-      "Change golden-snapshot cron to every 20 minutes"
+      "全市場候選改每日活性前 50 檔候選池，先分多空，當沖通知同步",
+      "當沖通知前台版：盤中每分鐘掃候選池，進場推播與 13:30 總結",
+      "AI 來源自動切換：失敗自動換下一家有填金鑰的，移除平台來源"
     ]
   }
 ]

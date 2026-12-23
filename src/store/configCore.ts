@@ -1,7 +1,7 @@
 /** App 的使用偏好：存在這台裝置的本機儲存，欄位與原插件的設定相同，另加 FinMind 金鑰（選填）。 */
 
 export interface TechAnalysisConfig {
-  aiSource: 'platform' | 'agnes' | 'groq' | 'cohere' | 'nvidia';
+  aiSource: 'agnes' | 'groq' | 'cohere' | 'nvidia';
   agnesKey: string;
   groqKey: string;
   cohereKey: string;
@@ -28,6 +28,8 @@ export interface TechAnalysisConfig {
   keysMigrated: string;
   barsDefault60: string;
   finmindToken: string;
+  /** 當沖通知（前台掃描候選池 50 檔） */
+  dayTradeNotify: boolean;
 }
 
 export const DEFAULT_CONFIG: TechAnalysisConfig = {
@@ -58,6 +60,7 @@ export const DEFAULT_CONFIG: TechAnalysisConfig = {
   keysMigrated: '1',
   barsDefault60: '1',
   finmindToken: '',
+  dayTradeNotify: true,
 };
 
 const STORAGE_KEY = 'ta_config_v1';
@@ -74,6 +77,9 @@ function load(): TechAnalysisConfig {
       merged.visibleBars = 60;
     }
     merged.barsDefault60 = '1';
+    // 舊版 platform AI 已移除：選到它的改回 Agnes（沒填金鑰時判讀會引導去設定）
+    if (!['agnes', 'groq', 'cohere', 'nvidia'].includes(String(merged.aiSource))) merged.aiSource = 'agnes';
+    if (typeof merged.dayTradeNotify !== 'boolean') merged.dayTradeNotify = true;
     return merged;
   } catch {
     return { ...DEFAULT_CONFIG };

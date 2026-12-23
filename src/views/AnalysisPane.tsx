@@ -584,7 +584,7 @@ export function AnalysisPane({ stock, config, onPickStock }: Props) {
       const aggregate = Math.round(briefs[0].score * 0.4 + briefs[1].score * 0.35 + briefs[2].score * 0.25);
       const relation = periodRelation(briefs.map(brief => brief.stance));
       const ruleProbs = ruleProbabilities(aggregate);
-      const source = config?.aiSource && config.aiSource !== 'platform' ? config.aiSource : 'agnes';
+      const source = ['agnes', 'groq', 'cohere', 'nvidia'].includes(config?.aiSource) ? config.aiSource : 'agnes';
       const result = await requestVerdict({
         source,
         keys: { agnesKey: config?.agnesKey || '', groqKey: config?.groqKey || '', cohereKey: config?.cohereKey || '', nvidiaKey: config?.nvidiaKey || '' },
@@ -594,6 +594,10 @@ export function AnalysisPane({ stock, config, onPickStock }: Props) {
         relation,
       });
       setVerdict(result);
+      if (result.usedSource && result.usedSource !== source) {
+        void updateTechAnalysisConfig({ aiSource: result.usedSource } as any);
+        toast(`原 AI 失敗，已自動切換到 ${result.usedSource} 完成判讀`);
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       setAiError(message);
@@ -616,7 +620,7 @@ export function AnalysisPane({ stock, config, onPickStock }: Props) {
   const lastBarDateText = mdOf(lastBarYmd);
   const marginLatestDate = latestMargin(analysis, lastIndex)?.point.date ?? '';
   const waitingFor = !isLive && lastBarYmd && lastBarYmd < expected ? mdOf(expected) : '';
-  const aiDisabled = isGuest && (config?.aiSource || 'platform') === 'platform' ? '平台 AI 需要登入平台才能使用，請先登入或在設定改用免費四腦' : '';
+  const aiDisabled = ['agnesKey', 'groqKey', 'cohereKey', 'nvidiaKey'].some(k => String(config?.[k] || '').trim()) ? '' : '尚未填入金鑰：請到右上角設定填入任一家 AI 金鑰；規則判讀照常顯示。';
 
   return (
     <div className="flex h-full min-h-0 flex-col">

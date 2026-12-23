@@ -32,7 +32,7 @@ export function SettingsDialog({ open, onOpenChange, config, isGuest, onSaved }:
   useEffect(() => {
     if (!open) return;
     setForm({
-      aiSource: config?.aiSource && config.aiSource !== 'platform' ? config.aiSource : 'agnes',
+      aiSource: ['agnes', 'groq', 'cohere', 'nvidia'].includes(config?.aiSource) ? config.aiSource : 'agnes',
       agnesKey: config?.agnesKey || '',
       groqKey: config?.groqKey || '',
       cohereKey: config?.cohereKey || '',
@@ -40,6 +40,7 @@ export function SettingsDialog({ open, onOpenChange, config, isGuest, onSaved }:
       visibleBars: Number(config?.visibleBars) || 60,
       marginUnit: config?.marginUnit === 'amount' ? 'amount' : 'lots',
       finmindToken: config?.finmindToken || '',
+      dayTradeNotify: config?.dayTradeNotify !== false,
     });
   }, [open, config]);
 
@@ -58,6 +59,7 @@ export function SettingsDialog({ open, onOpenChange, config, isGuest, onSaved }:
         visibleBars: bars,
         marginUnit: form.marginUnit === 'amount' ? 'amount' : 'lots',
         finmindToken: String(form.finmindToken || '').trim(),
+        dayTradeNotify: form.dayTradeNotify !== false,
       } as any);
       toast('設定已儲存');
       onSaved();
@@ -92,7 +94,7 @@ export function SettingsDialog({ open, onOpenChange, config, isGuest, onSaved }:
                   >
                     <span className={`mt-1 h-3.5 w-3.5 shrink-0 rounded-full border ${active ? 'border-[var(--primary)] bg-[var(--primary)]' : 'border-[var(--muted-foreground)]'}`} />
                     <span className="min-w-0">
-                      <span className="block text-sm font-medium">{source.name}{disabled ? '（需登入平台使用）' : ''}</span>
+                      <span className="block text-sm font-medium">{source.name}</span>
                       <span className="block text-xs leading-5 text-[var(--muted-foreground)]">{source.note}</span>
                     </span>
                   </button>
@@ -103,7 +105,7 @@ export function SettingsDialog({ open, onOpenChange, config, isGuest, onSaved }:
 
           <div className="space-y-2">
             <div className="text-sm font-semibold">自己的四顆腦金鑰</div>
-            <p className="text-xs leading-5 text-[var(--muted-foreground)]">只有選到的那顆腦會被呼叫；金鑰只存在這台裝置的設定裡，不會上傳到別的地方。App 版沒有平台 AI，要使用三週期綜合判定請先填好其中一顆。</p>
+            <p className="text-xs leading-5 text-[var(--muted-foreground)]">先用選到的那顆，失敗會自動切換下一家有填金鑰的，整輪都失敗才跳錯誤；成功的那家會變成選定。金鑰只存在這台裝置。</p>
             <div className="grid gap-2 sm:grid-cols-2">
               {KEY_FIELDS.map(item => (
                 <label key={item.id} className="space-y-1">
@@ -137,6 +139,17 @@ export function SettingsDialog({ open, onOpenChange, config, isGuest, onSaved }:
             />
             <span className="block text-xs text-[var(--muted-foreground)]">日 K 與融資融券走 FinMind 免費層，不用填；填入贊助會員金鑰可以提高查詢額度。</span>
           </label>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-sm font-medium">當沖通知</div>
+              <Button type="button" size="sm" variant={form.dayTradeNotify !== false ? 'brand' : 'outline'}
+                onClick={() => set('dayTradeNotify', form.dayTradeNotify === false)}>
+                {form.dayTradeNotify !== false ? '開' : '關'}
+              </Button>
+            </div>
+            <p className="text-xs leading-5 text-[var(--muted-foreground)]">條件與畫面上的前 50 檔候選池同一套（先分多空再檢核），ETF 與權證不列入。App 開著時平日 09:00–13:30 每分鐘掃描，符合進場條件推播一次，13:30 給總結；第一次開啟請允許通知權限，沒允許就只在畫面顯示。</p>
+          </div>
 
           <div className="space-y-2">
             <div className="text-sm font-medium">融資融券顯示單位</div>

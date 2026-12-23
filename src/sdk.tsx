@@ -739,10 +739,10 @@ export function useQuotes(targets: QuoteTarget[]): QuoteSnapshot {
   );
 }
 
-/* ───────────────────────── AI：App 版不用平台 AI ───────────────────────── */
+/* ───────────────────────── AI：自填金鑰 ───────────────────────── */
 
 export async function callPrompt(_args: Record<string, any>): Promise<{ content: string }> {
-  throw new Error('App 版沒有平台 AI，請到設定改用自己的 Agnes、Groq、Cohere 或 NVIDIA 金鑰');
+  throw new Error('尚未填入金鑰：請到設定填入 Agnes、Groq、Cohere 或 NVIDIA 任一家的金鑰');
 }
 
 export function checkAndHandleCreditsError(_error: unknown): boolean {

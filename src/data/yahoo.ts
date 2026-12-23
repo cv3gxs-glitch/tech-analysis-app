@@ -10,6 +10,7 @@ const HEADERS = {
 };
 
 export function yahooSymbol(market: string, symbol: string): string | null {
+  if (symbol.startsWith('^')) return symbol;
   if (market === 'TWSE') return `${symbol}.TW`;
   if (market === 'TPEX') return `${symbol}.TWO`;
   if (isUSMarket(market)) return symbol;
@@ -157,6 +158,12 @@ export interface RawQuote {
   averagePrice: number | null;
   yesterdayVolume: number | null;
   sides?: { outerVolume?: number | null; innerVolume?: number | null; date?: string | null } | null;
+  bid1?: number | null;
+  ask1?: number | null;
+  /** 成交金額（元）；amountEstimated=true 表示 price×量估計 */
+  amount?: number | null;
+  amountEstimated?: boolean;
+  dayTradeMark?: string | null;
 }
 
 function quoteFromChart(market: string, symbol: string, result: ChartResult, fallbackName?: string): RawQuote {
