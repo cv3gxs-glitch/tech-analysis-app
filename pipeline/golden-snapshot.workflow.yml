@@ -5,9 +5,9 @@
 name: golden-snapshot
 on:
   schedule:
-    # 每 20 分鐘，但避開整點/20/40 分的排程尖峰（GitHub 尖峰時段
-    # 常延遲甚至丟棄排程，看起來就像回補停住）
-    - cron: "7,27,47 * * * *"
+    # 平日 22:30 台北每日一次（UTC 14:30，週一到週五）
+    # 每日更新一次
+    - cron: "30 14 * * 1-5"
   workflow_dispatch:
 permissions:
   contents: write
