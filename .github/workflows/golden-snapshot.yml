@@ -1,12 +1,12 @@
-# 黃金選股快照 workflow —— 每 20 分鐘在 GitHub 雲端產生快照，App 讀 raw 檔
+# 黃金選股快照 workflow —— 平日 22:30 台北每日一次在 GitHub 雲端產生快照，App 讀 raw 檔
 # 安裝：把本檔複製到 .github/workflows/golden-snapshot.yml（流水線同步會覆寫 workflows 目錄，
 # 需在流水線把本檔加入保護清單，否則下次同步又被刪）
 # 需要的 secrets：FINMIND_TOKEN（回補用）、PUBLISH_TOKEN（同步到 ai-company-releases 用，選配）
 name: golden-snapshot
 on:
   schedule:
-    # 每 20 分鐘；分鐘錯開整點降低 GitHub 排程擁塞（UTC，台灣時間不影響）
-    - cron: "7,27,47 * * * *"
+    # 平日 22:30 台北每日一次（UTC 14:30，週一到週五）
+    - cron: "30 14 * * 1-5"
   workflow_dispatch:
 permissions:
   contents: write
