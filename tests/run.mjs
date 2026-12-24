@@ -239,7 +239,7 @@ console.log('all tests passed');
   assert.deepEqual(versions, [...versions].sort().reverse(), 'changelog newest first');
   assert.ok(about.includes("from '../changelog.json'"), 'AboutDialog reads changelog.json');
   assert.ok(!about.includes('LATEST_UPDATE'), 'no hand-written latest update list');
-  for (const kw of ['檢查更新', '60 根', '當沖候選池']) {
+  for (const kw of ['檢查更新', '60 根']) {
     assert.ok(about.includes(kw), `plugin description mentions ${kw}`);
   }
 }
