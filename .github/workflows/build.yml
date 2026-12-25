@@ -57,10 +57,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           APK=$(find . -path "*/build/outputs/apk/release/*.apk" -type f | sort | head -1)
-          if [ -z "$APK" ]; then APK=$(find . -name "*.apk" -type f | sort | head -1); fi
           [ -n "$APK" ] || { echo "::error::找不到 release APK"; exit 1; }
-          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
-          echo "APK_NAME=$(basename "$APK")" >> "$GITHUB_ENV"
           VERSION=""
           if [ -f package.json ]; then VERSION=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' package.json | head -1); fi
           if [ -z "$VERSION" ]; then VERSION=$(grep -h -oE 'versionName[[:space:]="]+[0-9]+\.[0-9]+\.[0-9]+' android/app/build.gradle build.gradle android/app/build.gradle.kts build.gradle.kts 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true); fi
