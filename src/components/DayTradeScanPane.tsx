@@ -30,9 +30,9 @@ export function DayTradeScanPane({ colors, existingKeys, onAdd }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [updatedAt, setUpdatedAt] = useState(0);
-  const [sideTab, setSideTab] = useState<DayTradeSide>('long');
   const [expandedKey, setExpandedKey] = useState('');
   const genRef = useRef(0);
+  const [sideTab, setSideTab] = useState<DayTradeSide>('long');
 
   const run = useCallback(async () => {
     const gen = ++genRef.current;
@@ -80,9 +80,6 @@ export function DayTradeScanPane({ colors, existingKeys, onAdd }: Props) {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-[5px] pb-24">
       <div className="mb-[5px] flex flex-wrap items-center gap-1.5">
-        <span className="text-[10px] text-[var(--muted-foreground)]">
-          即時釘盤清單 · 可進場 {enterCount(list)} 檔 · 每分鐘更新
-        </span>
         <span className="ml-auto inline-flex items-center gap-1.5 text-[10px] text-[var(--muted-foreground)]">
           {updatedAt > 0 && <span className="font-mono tabular-nums">{clockText(updatedAt)}</span>}
           <button type="button" onClick={() => { void run(); }} disabled={loading} className="text-[var(--primary)] disabled:opacity-50">
