@@ -189,7 +189,6 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
   const prevStatusRef = useRef<Record<string, string>>({});
   const prevWarnRef = useRef<Record<string, string>>({});
   const [selectedKey, setSelectedKey] = useState('');
-  const [switchOpen, setSwitchOpen] = useState(false);
   const [signalsOpen, setSignalsOpen] = useState(false);
   const [dataMap, setDataMap] = useState<Record<string, RowData>>({});
   const [fallbackQuotes, setFallbackQuotes] = useState<Record<string, any>>({});
