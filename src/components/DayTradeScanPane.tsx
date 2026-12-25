@@ -80,24 +80,8 @@ export function DayTradeScanPane({ colors, existingKeys, onAdd }: Props) {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-[5px] pb-24">
       <div className="mb-[5px] flex flex-wrap items-center gap-1.5">
-        <div className="inline-flex rounded-md bg-[var(--accent)] p-0.5">
-          {(['long', 'short'] as DayTradeSide[]).map(side => {
-            const active = sideTab === side;
-            const count = side === 'long' ? longRows.length : shortRows.length;
-            return (
-              <button
-                key={side}
-                type="button"
-                onClick={() => setSideTab(side)}
-                className={`rounded px-2 py-0.5 text-xs ${active ? 'bg-[var(--card)] font-medium text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'}`}
-              >
-                {side === 'long' ? '多方標的' : '空方標的'} {count}
-              </button>
-            );
-          })}
-        </div>
         <span className="text-[10px] text-[var(--muted-foreground)]">
-          前 50 檔{substitute ? '（替代池）' : ''} · 可進場 {enterCount(list)} 檔 · 每分鐘更新
+          即時釘盤清單 · 可進場 {enterCount(list)} 檔 · 每分鐘更新
         </span>
         <span className="ml-auto inline-flex items-center gap-1.5 text-[10px] text-[var(--muted-foreground)]">
           {updatedAt > 0 && <span className="font-mono tabular-nums">{clockText(updatedAt)}</span>}
