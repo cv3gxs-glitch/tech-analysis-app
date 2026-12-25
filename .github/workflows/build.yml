@@ -63,7 +63,8 @@ jobs:
           if [ -f package.json ]; then VERSION=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' package.json | head -1); fi
           if [ -z "$VERSION" ]; then VERSION=$(grep -h -oE 'versionName[[:space:]="]+[0-9]+\.[0-9]+\.[0-9]+' android/app/build.gradle build.gradle android/app/build.gradle.kts build.gradle.kts 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true); fi
           if [ -n "$VERSION" ]; then TAG="v$VERSION"; else TAG="build-${GITHUB_RUN_NUMBER}"; fi
-          gh release create "$TAG" "$APK" --title "$TAG" --notes "正式版安裝檔（建置 ${GITHUB_RUN_NUMBER}）" || gh release upload "$TAG" "$APK" --clobber
+          gh release create "$TAG" --title "$TAG" --notes "正式版安裝檔（建置 ${GITHUB_RUN_NUMBER}）" || true
+          gh release upload "$TAG" "$APK" --clobber
           echo "RELEASE_VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
           echo "RELEASE_APK_NAME=$(basename "$APK")" >> "$GITHUB_ENV"
