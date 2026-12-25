@@ -239,7 +239,7 @@ console.log('all tests passed');
   assert.deepEqual(versions, [...versions].sort().reverse(), 'changelog newest first');
   assert.ok(about.includes("from '../changelog.json'"), 'AboutDialog reads changelog.json');
   assert.ok(!about.includes('LATEST_UPDATE'), 'no hand-written latest update list');
-  for (const kw of ['檢查更新']) {
+  for (const kw of ['檢查更新', '60 根', '當沖候選池']) {
     assert.ok(about.includes(kw), `plugin description mentions ${kw}`);
   }
 }
@@ -293,7 +293,7 @@ console.log('golden tests ok');
   assert.ok(py.includes('ThreadPoolExecutor') && py.includes('save_state(state)'), 'parallel + checkpoint');
   assert.ok(py.includes('fallback_universe'), 'universe fallback keeps backfill moving');
   assert.ok(wf.includes('GOLDEN_FIN_LIMIT: "220"'), 'batch limit raised to 220');
-  assert.ok(wf.includes('cron: "7,27,47 * * * *"'), 'cron offset from peak minutes');
+  assert.ok(wf.includes('cron: "30 14 * * 1-5"'), 'golden snapshot weekdays 22:30 Taipei');
   assert.ok(wf.includes('if: always()') && wf.includes('git pull --rebase'), 'publish always + push retry');
   console.log('golden backfill guard ok');
 }
@@ -305,6 +305,7 @@ console.log('golden tests ok');
   assert.ok(intraday.includes('renderRow(stock, true)'), 'every watch row removable');
   assert.ok(!intraday.includes('四條線怎麼算'), 'old four-line explanation removed');
   assert.ok(intraday.includes('<details className="mx-1 mb-1') && intraday.includes('現在怎麼看'), 'advice collapsible default closed');
+  assert.ok(intraday.includes('DayTradeScanPane') && intraday.includes("'候選池'") && !intraday.includes('全市場候選'), 'candidate pool restored, toggle renamed, watch list default');
   assert.ok(!/isUS\([^)]*\) \? colors\.chart\.mintGreen/.test(intraday), 'US colors not flipped');
   const checkCard = readFileSync(new URL('../src/components/DayTradeCheckCard.tsx', import.meta.url), 'utf8');
   assert.ok(checkCard.includes('<details') && checkCard.includes('當沖條件'), 'day-trade conditions collapsible default closed');

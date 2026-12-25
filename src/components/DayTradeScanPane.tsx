@@ -23,16 +23,16 @@ const clockText = (ms: number): string => new Intl.DateTimeFormat('zh-TW', {
   timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
 }).format(new Date(ms));
 
-/** 每日當沖標的池前 50：先分多空，每檔只檢核自己那邊；通知掃的也是這一池。 */
+/** 每日候選池前 50：先分多空，每檔只檢核自己那邊；通知掃的也是這一池。 */
 export function DayTradeScanPane({ colors, existingKeys, onAdd }: Props) {
   const [rows, setRows] = useState<PoolRowResult[]>([]);
   const [substitute, setSubstitute] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [updatedAt, setUpdatedAt] = useState(0);
+  const [sideTab, setSideTab] = useState<DayTradeSide>('long');
   const [expandedKey, setExpandedKey] = useState('');
   const genRef = useRef(0);
-  const [sideTab, setSideTab] = useState<DayTradeSide>('long');
 
   const run = useCallback(async () => {
     const gen = ++genRef.current;
@@ -80,6 +80,25 @@ export function DayTradeScanPane({ colors, existingKeys, onAdd }: Props) {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-[5px] pb-24">
       <div className="mb-[5px] flex flex-wrap items-center gap-1.5">
+        <div className="inline-flex rounded-md bg-[var(--accent)] p-0.5">
+          {(['long', 'short'] as DayTradeSide[]).map(side => {
+            const active = sideTab === side;
+            const count = side === 'long' ? longRows.length : shortRows.length;
+            return (
+              <button
+                key={side}
+                type="button"
+                onClick={() => setSideTab(side)}
+                className={`rounded px-2 py-0.5 text-xs ${active ? 'bg-[var(--card)] font-medium text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'}`}
+              >
+                {side === 'long' ? '多方候選' : '空方候選'} {count}
+              </button>
+            );
+          })}
+        </div>
+        <span className="text-[10px] text-[var(--muted-foreground)]">
+          前 50 檔{substitute ? '（替代池）' : ''} · 可進場 {enterCount(list)} 檔 · 每分鐘更新
+        </span>
         <span className="ml-auto inline-flex items-center gap-1.5 text-[10px] text-[var(--muted-foreground)]">
           {updatedAt > 0 && <span className="font-mono tabular-nums">{clockText(updatedAt)}</span>}
           <button type="button" onClick={() => { void run(); }} disabled={loading} className="text-[var(--primary)] disabled:opacity-50">
@@ -95,11 +114,11 @@ export function DayTradeScanPane({ colors, existingKeys, onAdd }: Props) {
       )}
       {error && <div className="px-1 py-2 text-xs text-[var(--destructive)]">掃描失敗：{error}</div>}
       {!error && loading && !rows.length && (
-        <div className="px-1 py-6 text-center text-xs text-[var(--muted-foreground)]">建立今日標的池中，先抓排行與日 K…</div>
+        <div className="px-1 py-6 text-center text-xs text-[var(--muted-foreground)]">建立今日候選池中，先抓排行與日 K…</div>
       )}
       {!error && !loading && !rows.length && (
         <div className="rounded-md border border-dashed border-[var(--border)] px-3 py-3 text-xs leading-5 text-[var(--muted-foreground)]">
-          目前沒有掃到標的，稍後會自動重掃。
+          目前沒有掃到候選，稍後會自動重掃。
         </div>
       )}
 
@@ -163,10 +182,10 @@ export function DayTradeScanPane({ colors, existingKeys, onAdd }: Props) {
         })}
       </div>
       {!loading && rows.length > 0 && list.length === 0 && (
-        <div className="px-1 py-4 text-center text-xs text-[var(--muted-foreground)]">{sideTab === 'long' ? '多方' : '空方'}目前沒有標的，切到另一邊看看。</div>
+        <div className="px-1 py-4 text-center text-xs text-[var(--muted-foreground)]">{sideTab === 'long' ? '多方' : '空方'}目前沒有候選，切到另一邊看看。</div>
       )}
       <div className="px-1 pt-1.5 text-[10px] leading-4 text-[var(--muted-foreground)]">
-        標的池＝上市成交金額前 240＋上櫃前 120，排除 ETF／權證，前一交易日活性篩選取前 50；先分多空再檢核，當沖通知只掃這 50 檔。純提醒，不下單，不構成投資建議。
+        候選池＝上市成交金額前 240＋上櫃前 120，排除 ETF／權證，前一交易日活性篩選取前 50；先分多空再檢核，當沖通知只掃這 50 檔。純提醒，不下單，不構成投資建議。
       </div>
     </div>
   );

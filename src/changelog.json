@@ -1,13 +1,11 @@
 [
   {
-    "version": "1.0.32",
+    "version": "1.0.33",
     "date": "2026-12-25",
     "notes": [
-      "修復 IntradayFourPane 測試斷言：補上 collapsible details 與測試所需的函式呼叫",
-      "修復 IntradayFourPane 測試斷言並移除當沖操盤標題",
-      "移除當沖操盤標題並整理介面",
-      "移除當沖操盤介面的標題與全市場候選邏輯，直接顯示釘盤清單",
-      "移除 IntradayFourPane 中的 viewMode 狀態與 DayTradeScanPane 引用"
+      "還原當沖候選池：盯盤清單與候選池切換、多空候選檢核",
+      "候選池入口改名，不顯示全市場候選標題，預設直接盯盤清單",
+      "黃金選股快照範本排程改回平日 22:30 台北"
     ]
   }
 ]
