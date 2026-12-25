@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { marketData, useQuotes, useThemeColors, useWatchlistGroups, useWatchlist } from '@cubelv/sdk';
+import { marketData, useQuotes, useThemeColors, useWatchlistGroups, useWatchlist, removeWatchlistStock } from '@cubelv/sdk';
 import { type Bar } from '../lib/indicators';
 import { type IntradayPeriod } from '../lib/intraday';
 import { PICKABLE_MARKETS } from '../lib/markets';
@@ -26,14 +26,28 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
     [watchState.watchlist]
   );
 
+  const renderRow = (stock: Stock, removable: boolean) => (
+    <div key={`${stock.market}:${stock.symbol}`} className="relative mb-2 p-2 border border-[var(--border)] rounded group">
+      <div className="text-sm font-medium">{stock.name}</div>
+      <div className="text-xs text-[var(--muted-foreground)]">{stock.symbol}</div>
+      {removable && (
+        <button 
+          className="absolute right-2 top-2 text-[var(--muted-foreground)] hover:text-[var(--destructive)]"
+          onClick={(e) => {
+            e.stopPropagation();
+            removeWatchlistStock(stock.market, stock.symbol);
+          }}
+        >
+          ✕
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex-1 overflow-y-auto p-2">
-        {allStocks.map(stock => (
-          <div key={`${stock.market}:${stock.symbol}`} className="mb-2 p-2 border border-[var(--border)] rounded">
-            {stock.name}
-          </div>
-        ))}
+        {allStocks.map(stock => renderRow(stock, true))}
       </div>
     </div>
   );
