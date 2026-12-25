@@ -1,13 +1,13 @@
 [
   {
-    "version": "1.0.30",
+    "version": "1.0.31",
     "date": "2026-12-25",
     "notes": [
-      "修復：修正 GitHub Actions workflow 的 cron 表達式",
-      "修復：徹底移除當沖候選池功能並修正測試斷言",
       "移除當沖操盤中的全市場候選功能，僅保留即時盯盤",
-      "黃金選股快照更新",
-      "Sync golden template daily schedule"
+      "Debug: 明確搜尋 release APK 檔案名稱",
+      "Debug: 遍歷所有 APK 檔案以確保路徑正確",
+      "Debug: 列出所有 APK 檔案路徑以診斷編譯產出位置",
+      "Debug: 調整 APK 搜尋邏輯並加入日誌"
     ]
   }
 ]
