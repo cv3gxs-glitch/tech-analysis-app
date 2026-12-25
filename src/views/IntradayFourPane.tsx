@@ -49,6 +49,10 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
       <div className="flex-1 overflow-y-auto p-2">
         {allStocks.map(stock => renderRow(stock, true))}
       </div>
+      <details className="mx-1 mb-1">
+        <summary className="text-xs text-[var(--muted-foreground)] cursor-pointer">現在怎麼看</summary>
+        <p className="text-xs text-[var(--muted-foreground)] p-1">釘盤清單顯示當前監控中的股票，可直接進行當沖操盤判斷。</p>
+      </details>
     </div>
   );
 }
