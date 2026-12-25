@@ -197,6 +197,7 @@ export function TechAnalysisHome() {
               {watchlist.length
                 ? '讀取自選股中…'
                 : '自選清單是空的。按右上角「＋」輸入股號或名稱，找到後按「＋自選」就會加進來。'}
+              {listPane}
             </div>
           )}
         </TabsContent>
