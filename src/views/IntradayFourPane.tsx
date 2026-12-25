@@ -209,6 +209,8 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<Stock[]>([]);
   const [searchError, setSearchError] = useState('');
+  // 已移除 viewMode 相關狀態
+  // 已移除 viewMode 相關狀態
 
   useEffect(() => {
     if (groups.length && !groups.some(group => group.id === groupId)) setGroupId(groups[0].id);
