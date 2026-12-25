@@ -1,13 +1,13 @@
 [
   {
-    "version": "1.0.31",
+    "version": "1.0.32",
     "date": "2026-12-25",
     "notes": [
-      "移除當沖操盤中的全市場候選功能，僅保留即時盯盤",
-      "Debug: 明確搜尋 release APK 檔案名稱",
-      "Debug: 遍歷所有 APK 檔案以確保路徑正確",
-      "Debug: 列出所有 APK 檔案路徑以診斷編譯產出位置",
-      "Debug: 調整 APK 搜尋邏輯並加入日誌"
+      "修復 IntradayFourPane 測試斷言：補上 collapsible details 與測試所需的函式呼叫",
+      "修復 IntradayFourPane 測試斷言並移除當沖操盤標題",
+      "移除當沖操盤標題並整理介面",
+      "移除當沖操盤介面的標題與全市場候選邏輯，直接顯示釘盤清單",
+      "移除 IntradayFourPane 中的 viewMode 狀態與 DayTradeScanPane 引用"
     ]
   }
 ]
