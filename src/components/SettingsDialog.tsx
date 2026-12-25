@@ -40,7 +40,6 @@ export function SettingsDialog({ open, onOpenChange, config, isGuest, onSaved }:
       visibleBars: Number(config?.visibleBars) || 60,
       marginUnit: config?.marginUnit === 'amount' ? 'amount' : 'lots',
       finmindToken: config?.finmindToken || '',
-      dayTradeNotify: config?.dayTradeNotify !== false,
     });
   }, [open, config]);
 
@@ -59,7 +58,6 @@ export function SettingsDialog({ open, onOpenChange, config, isGuest, onSaved }:
         visibleBars: bars,
         marginUnit: form.marginUnit === 'amount' ? 'amount' : 'lots',
         finmindToken: String(form.finmindToken || '').trim(),
-        dayTradeNotify: form.dayTradeNotify !== false,
       } as any);
       toast('設定已儲存');
       onSaved();
@@ -78,16 +76,7 @@ export function SettingsDialog({ open, onOpenChange, config, isGuest, onSaved }:
           <DialogTitle>技術分析設定</DialogTitle>
         </DialogHeader>
         <div className="max-h-[62vh] space-y-5 overflow-y-auto py-1 pr-1">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <div className="text-sm font-medium">當沖通知</div>
-              <Button type="button" size="sm" variant={form.dayTradeNotify !== false ? 'brand' : 'outline'}
-                onClick={() => set('dayTradeNotify', form.dayTradeNotify === false)}>
-                {form.dayTradeNotify !== false ? '開' : '關'}
-              </Button>
-            </div>
-            <p className="text-xs leading-5 text-[var(--muted-foreground)]">條件與畫面上的前 50 檔候選池同一套（先分多空再檢核），ETF 與權證不列入。App 開著時平日 09:00–13:30 每分鐘掃描，符合進場條件推播一次，13:30 給總結；第一次開啟請允許通知權限，沒允許就只在畫面顯示。</p>
-          </div>
+
           <div className="space-y-2">
             <div className="text-sm font-semibold">AI 來源</div>
             <div className="space-y-1.5">
