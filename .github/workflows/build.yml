@@ -56,9 +56,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          echo "Searching for APK..."
-          APK=$(find android/app/build/outputs/apk/release/ -name "*.apk" -type f | head -1)
-          if [ -z "$APK" ]; then APK=$(find . -name "app-release.apk" -o -name "app-release-unsigned.apk" | head -1); fi
+          echo "Listing all files in build/outputs/apk:"
+          find . -type d -name "apk" -exec ls -R {} \; || true
+          APK=$(find . -name "*.apk" | grep "release" | head -1)
           echo "Found APK: $APK"
           [ -n "$APK" ] || { echo "::error::找不到 release APK"; exit 1; }
           VERSION=""
