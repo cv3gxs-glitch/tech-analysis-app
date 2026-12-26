@@ -641,9 +641,18 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
       <div className="shrink-0 space-y-1.5 border-b border-[var(--border)] p-[5px]">
         <div className="flex flex-wrap items-center gap-1.5">
           <div className="inline-flex rounded-md bg-[var(--accent)] p-0.5">
-            
+            {(['watch', 'scan'] as const).map(mode => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setViewMode(mode)}
+                className={`rounded px-2 py-1 text-xs ${viewMode === mode ? 'bg-[var(--card)] font-medium text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'}`}
+              >
+                {mode === 'watch' ? '盯盤清單' : '全市場候選'}
+              </button>
+            ))}
           </div>
-          {INTERVALS.map(item => (
+          {viewMode === 'watch' && INTERVALS.map(item => (
             <Button
               key={item}
               type="button"
@@ -654,7 +663,7 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
               {INTRADAY_LABEL[item]}
             </Button>
           ))}
-          {groups.length > 1 && (
+          {viewMode === 'watch' && groups.length > 1 && (
             <select
               className="h-7 max-w-[140px] rounded-md border border-[var(--border)] bg-[var(--background)] px-1.5 text-xs text-[var(--foreground)]"
               value={groupId}
@@ -663,7 +672,7 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
               {groups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
             </select>
           )}
-          {(
+          {viewMode === 'watch' && (
             <span className="ml-auto inline-flex items-center gap-1 text-[10px] text-[var(--muted-foreground)]">
               <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ backgroundColor: colors.chart.mintGreen }} />
               即時更新
@@ -671,7 +680,7 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
           )}
         </div>
 
-        {(
+        {viewMode === 'watch' && (
           <>
             <div className="flex items-center gap-2">
               {latestSignal ? (
@@ -697,7 +706,7 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
         )}
       </div>
 
-      {false ? (
+      {viewMode === 'scan' ? (
         <DayTradeScanPane
           colors={colors}
           existingKeys={new Set(allStocks.map(stock => keyOfStock(stock)))}
