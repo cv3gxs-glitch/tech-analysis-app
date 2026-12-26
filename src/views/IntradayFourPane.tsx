@@ -8,7 +8,7 @@ import { updateTechAnalysisConfig } from '../stores/techAnalysisConfigStore';
 import { fmtTickPrice } from '../lib/tickFormat';
 import { DayTradeCheckCard } from '../components/DayTradeCheckCard';
 import { PositionBox } from '../components/PositionBox';
-
+import { DayTradeScanPane } from '../components/DayTradeScanPane';
 import { dayTradeShortText, evaluateCandidate, evaluatePosition, parseDayTradeThresholds, parsePositions, serializePositions, type DayTradeCheck, type DayTradePosition, type DayTradeThresholds } from '../lib/daytradeCandidate';
 import { loadDayTradeMarks, taipeiNow } from '../data/daytradePool';
 
@@ -188,7 +188,7 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
   const [interval, setIntervalState] = useState<IntradayPeriod>(() => intradayPeriodOf(config?.intradayInterval));
   const [customStocks, setCustomStocks] = useState<Stock[]>(() => parseCustom(config?.intradayWatch));
   const [visibleLines, setVisibleLines] = useState<FourLineVisibility>(() => parseLineVisibility(config?.intradayLines));
-  // 移除 viewMode 狀態
+  const [viewMode, setViewMode] = useState<'watch' | 'scan'>('watch');
   const [positions, setPositions] = useState<DayTradePosition[]>(() => parsePositions(config?.intradayPositions));
   const thresholds = useMemo(() => parseDayTradeThresholds(config?.intradayDayTrade), [config?.intradayDayTrade]);
   const [dayTradeMarks, setDayTradeMarks] = useState<Map<string, string>>(new Map());
@@ -209,8 +209,6 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<Stock[]>([]);
   const [searchError, setSearchError] = useState('');
-  // 已移除 viewMode 相關狀態
-  // 已移除 viewMode 相關狀態
 
   useEffect(() => {
     if (groups.length && !groups.some(group => group.id === groupId)) setGroupId(groups[0].id);
@@ -551,7 +549,6 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dataMap, quoteViews, allStocks, positions, thresholds, dayTradeMarks]);
 
-  // 簡化顯示邏輯，移除 scan 相關判斷
   const renderRow = (stock: Stock, removable: boolean) => {
     const key = `${stock.market}:${stock.symbol}`;
     const data = dataMap[key];
@@ -648,7 +645,7 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
                 onClick={() => setViewMode(mode)}
                 className={`rounded px-2 py-1 text-xs ${viewMode === mode ? 'bg-[var(--card)] font-medium text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'}`}
               >
-                {mode === 'watch' ? '盯盤清單' : '全市場候選'}
+                {mode === 'watch' ? '盯盤清單' : '候選池'}
               </button>
             ))}
           </div>
