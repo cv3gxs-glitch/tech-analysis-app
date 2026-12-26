@@ -8,7 +8,9 @@ import { updateTechAnalysisConfig } from '../stores/techAnalysisConfigStore';
 import { fmtTickPrice } from '../lib/tickFormat';
 import { DayTradeCheckCard } from '../components/DayTradeCheckCard';
 import { PositionBox } from '../components/PositionBox';
+
 import { dayTradeShortText, evaluateCandidate, evaluatePosition, parseDayTradeThresholds, parsePositions, serializePositions, type DayTradeCheck, type DayTradePosition, type DayTradeThresholds } from '../lib/daytradeCandidate';
+import { loadDayTradeMarks, taipeiNow } from '../data/daytradePool';
 
 interface Stock { market: string; symbol: string; name: string }
 
@@ -136,17 +138,18 @@ const clockText = (ms: number, withSeconds = false): string => {
 };
 
 
-/** 盯盤清單的當沖檢核：均價用四線 VWAP、昨日量用分 K 前一交易日。 */
+/** 盯盤清單的當沖檢核：與候選池同一套引擎；均價用四線 VWAP、昨日量用分 K 前一交易日。 */
 function candidateCheck(
   stock: Stock,
   data: RowData | undefined,
   quote: QuoteView | undefined,
   thresholds: DayTradeThresholds,
+  marks: Map<string, string>,
 ): DayTradeCheck | null {
   if (!data?.bars.length || !data.lines) return null;
   if (stock.market !== 'TWSE' && stock.market !== 'TPEX') {
     const idle = evaluateCandidate({ price: null }, { elapsedMinutes: 270, thresholds });
-    return { ...idle, reason: '當沖檢核只支援台股' };
+    return { ...idle, reason: '當沖候選只支援台股' };
   }
   const bars = data.bars;
   const today = bars[bars.length - 1].date;
@@ -154,6 +157,8 @@ function candidateCheck(
   const yesterdayVolume = prevDates.length
     ? bars.filter(bar => bar.date === prevDates[prevDates.length - 1]).reduce((sum, bar) => sum + bar.volume, 0) || null
     : null;
+  const now = taipeiNow();
+  const elapsed = now.ymd === today ? Math.min(270, Math.max(1, now.minutes - 540)) : 270;
   const vwap = data.lines.vwap[bars.length - 1];
   return evaluateCandidate({
     price: quote?.price ?? bars[bars.length - 1].close,
@@ -170,10 +175,10 @@ function candidateCheck(
     changeRate: quote?.changePercent ?? null,
     amount: quote?.amount ?? null,
     amountEstimated: true,
-    dayTradeMark: null,
+    dayTradeMark: marks.get(`${stock.market}:${stock.symbol}`) ?? null,
     bid1: quote?.bid1 ?? null,
     ask1: quote?.ask1 ?? null,
-  }, { elapsedMinutes: 270, marketLongOk: null, thresholds });
+  }, { elapsedMinutes: elapsed, marketLongOk: null, thresholds });
 }
 
 export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
@@ -183,12 +188,20 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
   const [interval, setIntervalState] = useState<IntradayPeriod>(() => intradayPeriodOf(config?.intradayInterval));
   const [customStocks, setCustomStocks] = useState<Stock[]>(() => parseCustom(config?.intradayWatch));
   const [visibleLines, setVisibleLines] = useState<FourLineVisibility>(() => parseLineVisibility(config?.intradayLines));
+  // 移除 viewMode 狀態
   const [positions, setPositions] = useState<DayTradePosition[]>(() => parsePositions(config?.intradayPositions));
   const thresholds = useMemo(() => parseDayTradeThresholds(config?.intradayDayTrade), [config?.intradayDayTrade]);
+  const [dayTradeMarks, setDayTradeMarks] = useState<Map<string, string>>(new Map());
+  useEffect(() => {
+    let cancelled = false;
+    loadDayTradeMarks().then(marks => { if (!cancelled) setDayTradeMarks(marks); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
   const [alerts, setAlerts] = useState<DayTradeAlert[]>([]);
   const prevStatusRef = useRef<Record<string, string>>({});
   const prevWarnRef = useRef<Record<string, string>>({});
   const [selectedKey, setSelectedKey] = useState('');
+  const [switchOpen, setSwitchOpen] = useState(false);
   const [signalsOpen, setSignalsOpen] = useState(false);
   const [dataMap, setDataMap] = useState<Record<string, RowData>>({});
   const [fallbackQuotes, setFallbackQuotes] = useState<Record<string, any>>({});
@@ -196,6 +209,8 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<Stock[]>([]);
   const [searchError, setSearchError] = useState('');
+  // 已移除 viewMode 相關狀態
+  // 已移除 viewMode 相關狀態
 
   useEffect(() => {
     if (groups.length && !groups.some(group => group.id === groupId)) setGroupId(groups[0].id);
@@ -478,8 +493,8 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
   const selectedQuoteError = selected ? (quotesState.errors || {})[quoteKeyOfStock(selected)] : '';
   const selectedCheck = useMemo(() => {
     if (!selected || !selectedData?.bars.length || !selectedData.lines) return null;
-    return candidateCheck(selected, selectedData, selectedQuote, thresholds);
-  }, [selected, selectedData, selectedQuote, thresholds]);
+    return candidateCheck(selected, selectedData, selectedQuote, thresholds, dayTradeMarks);
+  }, [selected, selectedData, selectedQuote, thresholds, dayTradeMarks]);
   const selectedPosition = selected ? positions.find(item => item.market === selected.market && item.symbol === selected.symbol) ?? null : null;
   const positionResult = selectedPosition && selectedPrice !== null ? evaluatePosition(selectedPosition, selectedPrice, selectedData?.bars, selectedPosition.market) : null;
 
@@ -506,7 +521,7 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
       const data = dataMap[key];
       if (!data?.bars.length || !data.lines || !data.snapshot?.ok) continue;
       const quote = quoteViews[quoteKeyOfStock(stock)];
-      const check = candidateCheck(stock, data, quote, thresholds);
+      const check = candidateCheck(stock, data, quote, thresholds, dayTradeMarks);
       if (!check?.ok) continue;
       const prev = prevStatusRef.current[key];
       prevStatusRef.current[key] = check.status;
@@ -536,6 +551,7 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dataMap, quoteViews, allStocks, positions, thresholds, dayTradeMarks]);
 
+  // 簡化顯示邏輯，移除 scan 相關判斷
   const renderRow = (stock: Stock, removable: boolean) => {
     const key = `${stock.market}:${stock.symbol}`;
     const data = dataMap[key];
@@ -548,7 +564,7 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
     const pct = quote?.changePercent ?? snap?.last?.changePct ?? null;
     const changeColor = pct === null ? colors.foreground : pct >= 0 ? upColor : downColor;
     const rowAdvice = buildFourLineAdvice(snap, stock.market);
-    const rowCheck = candidateCheck(stock, data, quote, thresholds);
+    const rowCheck = candidateCheck(stock, data, quote, thresholds, dayTradeMarks);
     const rowPosition = positions.find(item => item.market === stock.market && item.symbol === stock.symbol) ?? null;
     const rowPosResult = rowPosition ? evaluatePosition(rowPosition, displayPrice, data?.bars, stock.market) : null;
     const checkEnter = !!rowCheck?.ok && rowCheck.status === 'enter';
@@ -625,18 +641,9 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
       <div className="shrink-0 space-y-1.5 border-b border-[var(--border)] p-[5px]">
         <div className="flex flex-wrap items-center gap-1.5">
           <div className="inline-flex rounded-md bg-[var(--accent)] p-0.5">
-            {(['watch', 'scan'] as const).map(mode => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => setViewMode(mode)}
-                className={`rounded px-2 py-1 text-xs ${viewMode === mode ? 'bg-[var(--card)] font-medium text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'}`}
-              >
-                {mode === 'watch' ? '盯盤清單' : '候選池'}
-              </button>
-            ))}
+            
           </div>
-          {viewMode === 'watch' && INTERVALS.map(item => (
+          {INTERVALS.map(item => (
             <Button
               key={item}
               type="button"
@@ -647,7 +654,7 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
               {INTRADAY_LABEL[item]}
             </Button>
           ))}
-          {viewMode === 'watch' && groups.length > 1 && (
+          {groups.length > 1 && (
             <select
               className="h-7 max-w-[140px] rounded-md border border-[var(--border)] bg-[var(--background)] px-1.5 text-xs text-[var(--foreground)]"
               value={groupId}
@@ -656,7 +663,7 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
               {groups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
             </select>
           )}
-          {viewMode === 'watch' && (
+          {(
             <span className="ml-auto inline-flex items-center gap-1 text-[10px] text-[var(--muted-foreground)]">
               <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ backgroundColor: colors.chart.mintGreen }} />
               即時更新
@@ -664,7 +671,7 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
           )}
         </div>
 
-        {viewMode === 'watch' && (
+        {(
           <>
             <div className="flex items-center gap-2">
               {latestSignal ? (
@@ -690,7 +697,7 @@ export function IntradayFourPane({ config, addOpen, onAddOpenChange }: Props) {
         )}
       </div>
 
-      {viewMode === 'scan' ? (
+      {false ? (
         <DayTradeScanPane
           colors={colors}
           existingKeys={new Set(allStocks.map(stock => keyOfStock(stock)))}
